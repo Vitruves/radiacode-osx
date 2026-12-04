@@ -11,27 +11,78 @@ public struct Peak: Identifiable, Sendable, Equatable {
     public internal(set) var assignment: GammaLine?
     /// Whether `assignment` belongs to an identified source (otherwise it is only the closest line).
     public internal(set) var isConfirmed = false
+    /// Set for a peak no identified source has a line for, when a strong line of one of them leaves a
+    /// feature there: the peak is then a by-product of that line, not a line of something else.
+    public internal(set) var artefact: PeakArtefact?
     public var id: Int { channel }
+}
+
+/// What a strong gamma line leaves elsewhere in the spectrum besides its own peak.
+public struct PeakArtefact: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        /// Photons turned back towards the crystal by what surrounds it: E / (1 + 2E / 511 keV).
+        case backscatter
+        /// The most energy a photon can leave in one Compton scattering: the line minus its backscatter energy.
+        case comptonEdge
+        /// Pair production above 1022 keV, with one or both annihilation photons leaving the crystal.
+        case singleEscape, doubleEscape
+
+        /// How far from its expected energy the peak search may place the feature, keV. Peaks sit where they
+        /// should, within half a width. A Compton edge is a step blurred by the resolution: what the search
+        /// finds is its shoulder, up to three quarters of a width below the edge itself.
+        func tolerance(at energy: Double) -> ClosedRange<Double> {
+            let width = GammaLibrary.fwhm(at: energy)
+            return self == .comptonEdge ? (-0.75 * width)...(0.25 * width) : (-0.5 * width)...(0.5 * width)
+        }
+    }
+
+    public let kind: Kind
+    /// The line that makes it.
+    public let line: GammaLine
+    /// Where the feature is expected, keV.
+    public let energy: Double
+
+    /// The features of a line at `energy`.
+    static func energies(of energy: Double) -> [(Kind, Double)] {
+        let mass = SourceScreener.electronMass
+        let backscatter = energy / (1 + 2 * energy / mass)
+        var result: [(Kind, Double)] = [(.backscatter, backscatter), (.comptonEdge, energy - backscatter)]
+        if energy > 2 * mass { result += [(.singleEscape, energy - mass), (.doubleEscape, energy - 2 * mass)] }
+        return result
+    }
 }
 
 /// A source whose lines are found among the peaks.
 public struct IsotopeMatch: Identifiable, Sendable {
     public let source: GammaSource
-    public let matchedLines: [GammaLine]
+    /// Lines found: on a detected peak, or at 3 σ in the fit of the source's whole pattern.
+    public internal(set) var matchedLines: [GammaLine]
     /// The source's lines inside the detector's energy range.
     public let expectedLines: [GammaLine]
     /// Share of the expected signal that is found (0…1): line intensities weighted by detector efficiency.
-    public let score: Double
+    public internal(set) var score: Double
+    /// Significance (σ) of each matched line, by line id: that of the peak it falls on, or of its group in
+    /// the pattern fit when that is higher. Lines the detector merges share one value.
+    public internal(set) var lineSignificance: [GammaLine.ID: Double] = [:]
+    /// The source's companion X-rays that fall on a detected peak (see `GammaSource.xrays`).
+    public internal(set) var matchedXRays: [GammaLine] = []
     /// How convincing the match is, once the other sources found in the spectrum are taken into account.
     public internal(set) var confidence = Confidence.possible
     public var id: String { source.id }
 
     public enum Confidence: Int, Comparable, Sendable {
-        case improbable, possible, probable, highlyProbable
+        case improbable, possible, probable, highlyProbable, present
         public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     }
 
     public var isProbable: Bool { confidence >= .probable }
+
+    /// How strongly `line` should show next to the source's strongest expected line (0…1): intensity times
+    /// the detector's rough efficiency.
+    public func expectedStrength(of line: GammaLine) -> Double {
+        let strongest = expectedLines.map(IsotopeIdentifier.weight).max() ?? 0
+        return strongest > 0 ? min(IsotopeIdentifier.weight(line) / strongest, 1) : 0
+    }
 
     /// A source known by a single line below 150 keV: that region is crowded with X-rays and backscatter.
     var isLoneLowLine: Bool { expectedLines.count == 1 && expectedLines[0].energy < 150 }
@@ -47,7 +98,31 @@ public struct SpectrumAnalysis: Sendable {
     /// `isotopes`, at least as probable; probable sources whose lines it finds explained by the detected
     /// ones, or too few, are lowered to possible.
     public var screening = SourceScreening()
+    /// Set when the low-energy peak of the uranium series sits too high for radium daughters alone.
+    public var uraniumParent: UraniumParentHint?
     public init() {}
+
+    /// Concordance on this same acquisition, not independent probabilities. Require two resolved,
+    /// unshared line groups and the normal detection threshold even if hysteresis held the source.
+    public mutating func corroborate(with reference: SpectralFingerprint.Match?, excessPeaks: [Peak]) {
+        guard let id = reference?.isotopeID,
+              let evidence = screening.detected.first(where: { $0.id == id }),
+              evidence.significance >= screening.threshold, evidence.supportingGroups >= 2,
+              let index = isotopes.firstIndex(where: { $0.id == id && $0.isProbable }) else { return }
+        // Count distinct peaks above ambient, emitted by the named nuclide. Daughter lines alone
+        // cannot establish that their parent is present.
+        let groups = evidence.groups.filter {
+            !$0.isShared && $0.significance >= SourceScreener.supportThreshold && $0.lines.first?.emitter == id
+        }
+        let peaks = groups.compactMap { group in
+            excessPeaks.filter { abs($0.energy - group.energy) <= GammaLibrary.searchRadius(at: group.energy) }
+                .min { abs($0.energy - group.energy) < abs($1.energy - group.energy) }?.id
+        }
+        guard Set(peaks).count >= 2 else { return }
+        var present = isotopes.remove(at: index)
+        present.confidence = .present
+        isotopes.insert(present, at: 0)
+    }
 }
 
 public enum SpectrumAnalyzer {
@@ -66,7 +141,9 @@ public enum SpectrumAnalyzer {
         analysis.isotopes = IsotopeIdentifier.identify(peaks: analysis.peaks, energyRange: spectrum.energyRange)
         analysis.screening = SourceScreener.screen(spectrum, background: background, peaks: analysis.peaks, holding: holding)
         IsotopeIdentifier.include(analysis.screening, in: &analysis.isotopes)
+        IsotopeIdentifier.attachXRays(to: &analysis.isotopes, peaks: analysis.peaks)
         IsotopeIdentifier.assign(&analysis.peaks, isotopes: analysis.isotopes)
+        analysis.uraniumParent = UraniumParentHint.find(isotopes: analysis.isotopes, peaks: analysis.peaks)
         return analysis
     }
 }
@@ -210,17 +287,22 @@ public enum PeakFinder {
     private static func square(_ value: Int) -> Double { Double(value * value) }
 }
 
+extension GammaSource {
+    func expectedLines(in range: ClosedRange<Double>) -> [GammaLine] {
+        lines.filter { $0.energy >= PeakFinder.minimumEnergy && range.contains($0.energy) }
+    }
+}
+
 enum IsotopeIdentifier {
     /// Greedy explanation of the peaks: the most convincing source is accepted first and claims its peaks;
     /// another source may use a claimed peak only if its own line is closer to it. A source is reported when
     /// its strongest expected line is found and, for multi-line sources, when its lines are found in at least
     /// two distinct peaks, because one peak alone cannot tell neighbouring lines apart.
     static func identify(peaks: [Peak], energyRange: ClosedRange<Double>) -> [IsotopeMatch] {
-        let range = max(energyRange.lowerBound, PeakFinder.minimumEnergy)...energyRange.upperBound
         var accepted: [IsotopeMatch] = []
         var remaining = GammaLibrary.sources
         while let best = remaining
-            .compactMap({ match($0, peaks: peaks, range: range, accepted: accepted) })
+            .compactMap({ match($0, peaks: peaks, range: energyRange, accepted: accepted) })
             .max(by: { ranking($0) < ranking($1) }) {
             accepted.append(best)
             remaining.removeAll { $0.id == best.id }
@@ -257,26 +339,43 @@ enum IsotopeIdentifier {
         }
         guard changed || !screening.detected.isEmpty else { return }
         for evidence in screening.detected {
-            if let index = isotopes.firstIndex(where: { $0.id == evidence.id }) {
-                isotopes[index].confidence = max(isotopes[index].confidence, .probable)
-                continue
+            let expected = evidence.source.expectedLines(in: screening.energyRange)
+            var match = isotopes.first { $0.id == evidence.id }
+                ?? IsotopeMatch(source: evidence.source, matchedLines: [], expectedLines: expected, score: 0)
+            // The pattern fit separates lines that the peak search cannot: between two close peaks, each
+            // sits in the other's side windows and neither stands out. Its groups at 3 σ are lines found.
+            for group in evidence.groups where !group.isShared && group.significance >= SourceScreener.supportThreshold {
+                for line in group.lines where expected.contains(line) {
+                    if !match.matchedLines.contains(line) { match.matchedLines.append(line) }
+                    match.lineSignificance[line.id] = max(match.lineSignificance[line.id] ?? 0, group.significance)
+                }
             }
-            let range = max(screening.energyRange.lowerBound, PeakFinder.minimumEnergy)...screening.energyRange.upperBound
-            let expected = evidence.source.lines.filter { range.contains($0.energy) }
-            let matched = evidence.groups
-                .filter { !$0.isShared && $0.significance >= SourceScreener.supportThreshold }
-                .flatMap(\.lines)
-                .sorted { $0.energy < $1.energy }
+            match.matchedLines.sort { $0.energy < $1.energy }
             let total = expected.reduce(0) { $0 + weight($1) }
-            var match = IsotopeMatch(source: evidence.source, matchedLines: matched, expectedLines: expected,
-                                     score: total > 0 ? matched.reduce(0) { $0 + weight($1) } / total : 0)
-            match.confidence = .probable
-            isotopes.append(match)
+            match.score = total > 0 ? match.matchedLines.reduce(0) { $0 + weight($1) } / total : 0
+            match.confidence = max(match.confidence, .probable)
+            if let index = isotopes.firstIndex(where: { $0.id == evidence.id }) {
+                isotopes[index] = match
+            } else {
+                isotopes.append(match)
+            }
         }
         // Stable: within one confidence, the identifier's order is kept.
         isotopes = isotopes.enumerated()
             .sorted { ($0.element.confidence, -$0.offset) > ($1.element.confidence, -$1.offset) }
             .map(\.element)
+    }
+
+    /// Notes, for each probable source, which of its companion X-rays fall on a detected peak.
+    static func attachXRays(to isotopes: inout [IsotopeMatch], peaks: [Peak]) {
+        for index in isotopes.indices where isotopes[index].isProbable {
+            for line in isotopes[index].source.xrays {
+                let near = peaks.filter { abs($0.energy - line.energy) <= GammaLibrary.searchRadius(at: line.energy) }
+                guard let peak = near.min(by: { abs($0.energy - line.energy) < abs($1.energy - line.energy) }) else { continue }
+                isotopes[index].matchedXRays.append(line)
+                isotopes[index].lineSignificance[line.id] = peak.significance
+            }
+        }
     }
 
     /// Labels each peak with a line, preferring the best-ranked identified source, then the closest line.
@@ -292,13 +391,35 @@ enum IsotopeIdentifier {
             peaks[index].assignment = line
             peaks[index].isConfirmed = line.map { probable.contains($0.sourceID) } ?? false
         }
+        // What is left unexplained may be the by-product of a strong line: its backscatter peak, its Compton
+        // edge (not a peak, but the search flags the step when the line is strong), its escape peaks.
+        // Only lines standing at 10 σ are asked, and of lines the detector merges only the strongest (the
+        // others share its significance without earning it): a weaker line leaves nothing that could be found.
+        let strong = isotopes.filter(\.isProbable).flatMap { match in
+            match.matchedLines.compactMap { line -> (line: GammaLine, significance: Double)? in
+                let isMain = !match.matchedLines.contains {
+                    abs($0.energy - line.energy) < GammaLibrary.fwhm(at: line.energy) && IsotopeIdentifier.weight($0) > IsotopeIdentifier.weight(line)
+                }
+                return isMain ? match.lineSignificance[line.id].map { (line, $0) } : nil
+            }
+        }.filter { $0.significance >= 10 }
+        for index in peaks.indices where !peaks[index].isConfirmed {
+            let peak = peaks[index]
+            let candidates = strong.filter { $0.significance > peak.significance }.flatMap { parent in
+                PeakArtefact.energies(of: parent.line.energy)
+                    .filter { $0.0.tolerance(at: $0.1).contains(peak.energy - $0.1) }
+                    .map { (parent: parent, artefact: PeakArtefact(kind: $0.0, line: parent.line, energy: $0.1)) }
+            }
+            peaks[index].artefact = candidates.max { $0.parent.significance < $1.parent.significance }?.artefact
+        }
     }
 
     private static func match(_ source: GammaSource, peaks: [Peak], range: ClosedRange<Double>, accepted: [IsotopeMatch]) -> IsotopeMatch? {
-        let expected = source.lines.filter { range.contains($0.energy) }
+        let expected = source.expectedLines(in: range)
         guard let strongest = expected.max(by: { weight($0) < weight($1) }) else { return nil }
         let claimedLines = accepted.flatMap(\.matchedLines)
         var matched: [GammaLine] = []
+        var significances: [GammaLine.ID: Double] = [:]
         var peakChannels = Set<Int>()
         for line in expected {
             let usable = peaks.filter { peak in
@@ -308,11 +429,12 @@ enum IsotopeIdentifier {
             }
             guard let peak = usable.min(by: { abs($0.energy - line.energy) < abs($1.energy - line.energy) }) else { continue }
             matched.append(line)
+            significances[line.id] = peak.significance
             peakChannels.insert(peak.channel)
         }
         guard matched.contains(strongest), expected.count == 1 || peakChannels.count >= 2 else { return nil }
         let score = matched.reduce(0) { $0 + weight($1) } / expected.reduce(0) { $0 + weight($1) }
-        return IsotopeMatch(source: source, matchedLines: matched, expectedLines: expected, score: score)
+        return IsotopeMatch(source: source, matchedLines: matched, expectedLines: expected, score: score, lineSignificance: significances)
     }
 
     private static func ranking(_ match: IsotopeMatch) -> (Int, Double, Int) {

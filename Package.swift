@@ -12,10 +12,12 @@ let package = Package(
         // USB link, device protocol and spectrum analysis; no UI.
         .target(
             name: "RadiacodeKit",
+            resources: [.copy("Resources/OpenGamma")],
             linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("IOUSBHost")]
         ),
         // The SwiftUI app.
         .executableTarget(name: "Radiacode", dependencies: ["RadiacodeKit"]),
+        .testTarget(name: "RadiacodeTests", dependencies: ["Radiacode", "RadiacodeKit"]),
         .testTarget(name: "RadiacodeKitTests", dependencies: ["RadiacodeKit"]),
     ]
 )

@@ -22,6 +22,7 @@ struct DeviceView: View {
                     EventSection(controller: controller)
                     CalibrationSection(controller: controller)
                 }
+                .id(controller.sessionID)
                 .formStyle(.grouped)
             } else {
                 ContentUnavailableView(

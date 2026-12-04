@@ -67,20 +67,37 @@ public enum BackgroundStability {
         return max(counting.max() ?? 0, level.minimumDuration - spectrum.duration, 0)
     }
 
-    /// Counts of the bands holding at least `minimumShare` of the total. Nil without counts.
-    private static func significantBands(of spectrum: Spectrum) -> [Double]? {
+    /// One of the energy bands the stability is judged on.
+    public struct Band: Equatable, Sendable {
+        public let energies: ClosedRange<Double>
+        public let counts: Double
+        /// False for a band holding less than 2 % of the counts: it is ignored.
+        public let isSignificant: Bool
+
+        /// Relative standard deviation (Poisson) of the band's count rate. Nil without counts.
+        public var relativePrecision: Double? { counts > 0 ? 1 / counts.squareRoot() : nil }
+    }
+
+    /// The bands of `spectrum`, lowest energy first. Nil without counts.
+    public static func bands(of spectrum: Spectrum) -> [Band]? {
         let low = max(spectrum.energyRange.lowerBound, PeakFinder.minimumEnergy), high = spectrum.energyRange.upperBound
         guard high > low, low > 0 else { return nil }
-        var bands = [Double](repeating: 0, count: bandCount)
+        var counts = [Double](repeating: 0, count: bandCount)
         let scale = Double(bandCount) / log(high / low)
         // The last channel collects everything above the range: it is not part of the spectrum.
         for channel in spectrum.counts.indices.dropLast() {
             let energy = spectrum.energy(ofChannel: channel)
             guard energy >= low, energy < high else { continue }
-            bands[min(Int(log(energy / low) * scale), bandCount - 1)] += Double(spectrum.counts[channel])
+            counts[min(Int(log(energy / low) * scale), bandCount - 1)] += Double(spectrum.counts[channel])
         }
-        let total = bands.reduce(0, +)
+        let total = counts.reduce(0, +)
         guard total > 0 else { return nil }
-        return bands.filter { $0 >= minimumShare * total }
+        let edge = { (index: Int) in low * exp(Double(index) / scale) }
+        return counts.indices.map { Band(energies: edge($0)...edge($0 + 1), counts: counts[$0], isSignificant: counts[$0] >= minimumShare * total) }
+    }
+
+    /// Counts of the bands holding at least `minimumShare` of the total. Nil without counts.
+    private static func significantBands(of spectrum: Spectrum) -> [Double]? {
+        bands(of: spectrum)?.filter(\.isSignificant).map(\.counts)
     }
 }

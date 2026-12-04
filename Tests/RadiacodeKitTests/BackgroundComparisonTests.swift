@@ -11,6 +11,14 @@ final class BackgroundComparisonTests: XCTestCase {
 
     private let potassium = Detector.lines(of: "K-40", decays: 25)
 
+    func testDisjointEnergyRangesHaveNoComparableLines() throws {
+        let counts = Array(repeating: 1, count: 32)
+        let sample = Spectrum(duration: 1, a0: 30, a1: 1, a2: 0, counts: counts)
+        let background = Spectrum(duration: 1, a0: 100, a1: 1, a2: 0, counts: counts)
+        let source = try XCTUnwrap(GammaLibrary.source(id: "K-40"))
+        XCTAssertNil(BackgroundComparison.source(source, measurement: sample, background: background))
+    }
+
     func testLineOnlyInTheSampleComesFromTheSample() throws {
         var generator = SeededGenerator(seed: 2)
         let background = measure(potassium, 3600, &generator)

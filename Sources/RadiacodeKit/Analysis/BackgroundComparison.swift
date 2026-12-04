@@ -97,10 +97,10 @@ public enum BackgroundComparison {
     public static func source(_ source: GammaSource, measurement: Spectrum, background: Spectrum, peaks: [Peak] = []) -> SourceExcess? {
         guard measurement.duration > 0, background.duration > 0,
               let sample = FitData(measurement), let reference = FitData(background) else { return nil }
-        let range = max(measurement.energyRange.lowerBound, background.energyRange.lowerBound, PeakFinder.minimumEnergy)
-            ... min(measurement.energyRange.upperBound, background.energyRange.upperBound)
-        guard range.lowerBound < range.upperBound else { return nil }
-        let groups = LineGroup.groups(of: source, in: range)
+        let low = max(measurement.energyRange.lowerBound, background.energyRange.lowerBound, PeakFinder.minimumEnergy)
+        let high = min(measurement.energyRange.upperBound, background.energyRange.upperBound)
+        guard low < high else { return nil }
+        let groups = LineGroup.groups(of: source, in: low...high)
         guard let strongest = groups.first?.strength else { return nil }
         let neighbours = peaks.map { LineGroup(energy: $0.energy) }
 

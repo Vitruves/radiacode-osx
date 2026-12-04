@@ -59,4 +59,19 @@ final class StabilityTests: XCTestCase {
         XCTAssertEqual(BackgroundStability.progress(of: busy, level: .fast), 60.0 / 300, accuracy: 1e-9)
         XCTAssertEqual(try XCTUnwrap(BackgroundStability.remainingTime(of: busy, level: .precise)), 1800 - 60, accuracy: 1e-6)
     }
+
+    func testBandsCoverTheRangeAndFlagTheSmallOnes() throws {
+        let spectrum = background(900)
+        let bands = try XCTUnwrap(BackgroundStability.bands(of: spectrum))
+        XCTAssertEqual(bands.count, 8)
+        for (band, next) in zip(bands, bands.dropFirst()) { XCTAssertEqual(band.energies.upperBound, next.energies.lowerBound, accuracy: 1e-6) }
+        XCTAssertEqual(bands[0].energies.lowerBound, PeakFinder.minimumEnergy, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(bands.last).energies.upperBound, spectrum.energyRange.upperBound, accuracy: 1e-6)
+        let total = bands.reduce(0) { $0 + $1.counts }
+        for band in bands { XCTAssertEqual(band.isSignificant, band.counts >= 0.02 * total) }
+        // The weakest significant band is the one the progress follows.
+        let weakest = try XCTUnwrap(bands.filter(\.isSignificant).map(\.counts).min())
+        XCTAssertEqual(BackgroundStability.progress(of: spectrum, level: .precise), min(weakest / 1600, 900.0 / 1800), accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(BackgroundStability.Band(energies: 1...2, counts: 400, isSignificant: true).relativePrecision), 0.05, accuracy: 1e-12)
+    }
 }

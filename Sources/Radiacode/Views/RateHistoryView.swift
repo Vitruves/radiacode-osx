@@ -13,7 +13,8 @@ struct RateHistoryView: View {
         let visible = samples.filter { $0.date >= start }
         let values = visible.map(metric.value)
         let mean = values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count)
-        let color: Color = metric == .doseRate ? .green : .accentColor
+        // One readings colour for both quantities: the level (normal, high…) is said in words above, not by the curve.
+        let color = Color.accentColor
 
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -48,11 +49,10 @@ struct RateHistoryView: View {
                 Chart {
                     ForEach(visible) { sample in
                         AreaMark(x: .value("Heure", sample.date), y: .value(metric.title, metric.value(of: sample)))
-                            .foregroundStyle(LinearGradient(colors: [color.opacity(0.3), color.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                            .interpolationMethod(.monotone)
+                            .foregroundStyle(color.opacity(0.10))
                         LineMark(x: .value("Heure", sample.date), y: .value(metric.title, metric.value(of: sample)))
                             .foregroundStyle(color)
-                            .interpolationMethod(.monotone)
+                            .lineStyle(StrokeStyle(lineWidth: 1))
                     }
                     RuleMark(y: .value("Moyenne", mean))
                         .foregroundStyle(Color.secondary)

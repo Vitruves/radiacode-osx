@@ -6,14 +6,16 @@ import RadiacodeKit
 final class DevicePoller {
     enum Event {
         case connected(RadiacodeDevice.Info)
-        case records([DeviceRecord])
+        case records([DeviceRecord], receivedAtUptime: TimeInterval)
         case spectrum(Spectrum)
+        case spectrumReset(acquisitionID: UUID?)
+        case resetFailed(acquisitionID: UUID?, message: String)
         case failed(String)
     }
 
     /// What `DeviceController` needs beyond `Event`, kept apart so that `Event` keeps its cases.
     enum Detail {
-        case connected(RadiacodeDevice.Info)
+        case connected(RadiacodeDevice.Info, sessionID: UUID)
         case buffer(DataBuffer)
         case disconnected
     }
@@ -23,6 +25,8 @@ final class DevicePoller {
     private var onEvent: (@MainActor (Event) -> Void)?
     private var onDetail: (@MainActor (Detail) -> Void)? // only touched on `queue`
     private var device: RadiacodeDevice? // only touched on `queue`
+
+    private var sessionID: UUID? // only touched on `queue`
 
     /// Call from the main thread.
     func start(onEvent: @escaping @MainActor (Event) -> Void) {
@@ -40,35 +44,56 @@ final class DevicePoller {
         queue.async { [weak self] in self?.onDetail = handler }
     }
 
-    func resetSpectrum() {
-        queue.async { [weak self] in
-            self?.withDevice { try $0.resetSpectrum() }
-            self?.poll() // show the empty spectrum right away
+    enum Reset {
+        case dose
+        case spectrum(acquisitionID: UUID?)
+
+        var acquisitionID: UUID? {
+            if case .spectrum(let id) = self { return id }
+            return nil
         }
     }
 
-    func resetDose() {
+    func reset(_ command: Reset, serialNumber: String) {
         queue.async { [weak self] in
-            self?.withDevice { try $0.resetDose() }
+            guard let self else { return }
+            guard !serialNumber.isEmpty, let device, device.info.serialNumber == serialNumber else {
+                emit(.resetFailed(acquisitionID: command.acquisitionID, message: RadiacodeError.disconnected.localizedDescription))
+                return
+            }
+            do {
+                switch command {
+                case .dose: try device.resetDose()
+                case .spectrum(let id):
+                    try device.resetSpectrum()
+                    emit(.spectrumReset(acquisitionID: id))
+                    poll()
+                }
+            } catch {
+                emit(.resetFailed(acquisitionID: command.acquisitionID, message: error.localizedDescription))
+                if case RadiacodeError.rejected = error { return }
+                drop(error)
+            }
         }
     }
 
-    /// Runs `body` on the open session (opening one if needed) between two polls, and hands its result to
-    /// `completion` on the main actor. Link and protocol errors drop the session; a refused command or a
-    /// caller's own error keeps it.
-    func perform<T>(_ body: @escaping (RadiacodeDevice) throws -> T, completion: @escaping @MainActor (Result<T, Error>) -> Void) {
+    /// Runs only on the connection the caller saw, even when the same detector has since reconnected.
+    func perform<T>(on sessionID: UUID, _ body: @escaping (RadiacodeDevice) throws -> T, completion: @escaping @MainActor (Result<T, Error>) -> Void) {
         queue.async { [weak self] in
             guard let self else { return }
             let result: Result<T, Error>
-            do {
-                let session = try device ?? connect()
-                result = .success(try body(session))
-            } catch {
-                switch error as? RadiacodeError {
-                case .rejected, .invalidArgument, nil: break
-                default: drop(error)
+            if self.sessionID == sessionID, let device {
+                do {
+                    result = .success(try body(device))
+                } catch {
+                    switch error as? RadiacodeError {
+                    case .rejected, .invalidArgument, nil: break
+                    default: drop(error)
+                    }
+                    result = .failure(error)
                 }
-                result = .failure(error)
+            } else {
+                result = .failure(RadiacodeError.disconnected)
             }
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(result) } }
         }
@@ -77,10 +102,9 @@ final class DevicePoller {
     private func poll() {
         withDevice { device in
             let buffer = try device.readDataBufferContents()
-            let spectrum = try device.readSpectrum()
-            emit(.records(buffer.records))
-            emit(.spectrum(spectrum))
+            emit(.records(buffer.records, receivedAtUptime: ProcessInfo.processInfo.systemUptime))
             emitDetail(.buffer(buffer))
+            emit(.spectrum(try device.readSpectrum()))
         }
     }
 
@@ -98,14 +122,17 @@ final class DevicePoller {
     private func drop(_ error: Error) {
         if device != nil { emitDetail(.disconnected) }
         device = nil
+        sessionID = nil
         emit(.failed(error.localizedDescription))
     }
 
     private func connect() throws -> RadiacodeDevice {
         let session = try RadiacodeDevice()
+        let id = UUID()
         device = session
+        sessionID = id
         emit(.connected(session.info))
-        emitDetail(.connected(session.info))
+        emitDetail(.connected(session.info, sessionID: id))
         return session
     }
 
@@ -149,7 +176,9 @@ final class DeviceController {
     private(set) var lastDoseRateEntry: DoseRateEntry?
     /// Newest first.
     private(set) var events: [LoggedEvent] = []
-    private(set) var isBusy = false
+    private(set) var sessionID: UUID?
+    private var pendingOperations = 0
+    var isBusy: Bool { pendingOperations > 0 }
     private(set) var lastError: String?
 
     var isConnected: Bool { info != nil }
@@ -256,11 +285,11 @@ final class DeviceController {
     }
 
     private func run<T>(_ body: @escaping (RadiacodeDevice) throws -> T, then apply: @escaping @MainActor (T) -> Void) {
-        guard let poller else { return }
-        isBusy = true
-        poller.perform(body) { [weak self] result in
-            guard let self else { return }
-            isBusy = false
+        guard let poller, let sessionID else { return }
+        pendingOperations += 1
+        poller.perform(on: sessionID, body) { [weak self] result in
+            guard let self, self.sessionID == sessionID else { return }
+            pendingOperations -= 1
             switch result {
             case .success(let value):
                 lastError = nil
@@ -277,7 +306,8 @@ final class DeviceController {
 
     private func apply(_ detail: DevicePoller.Detail) {
         switch detail {
-        case .connected(let info):
+        case .connected(let info, let sessionID):
+            self.sessionID = sessionID
             self.info = info
             refresh()
         case .buffer(let buffer):
@@ -287,8 +317,21 @@ final class DeviceController {
             events.insert(contentsOf: buffer.events.reversed().map { LoggedEvent(received: now, event: $0) }, at: 0)
             if events.count > Self.eventLimit { events.removeLast(events.count - Self.eventLimit) }
         case .disconnected:
+            sessionID = nil
+            pendingOperations = 0
             info = nil
+            versions = nil
+            hardwareSerial = nil
+            configuration = nil
+            settings = nil
+            alarmLimits = nil
+            diagnostics = nil
+            calibration = nil
+            accumulatedSpectrum = nil
             status = nil
+            lastDoseRateEntry = nil
+            events.removeAll()
+            lastError = nil
         }
     }
 }

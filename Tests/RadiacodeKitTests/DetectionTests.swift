@@ -13,6 +13,18 @@ final class DetectionTests: XCTestCase {
         return Spectrum(duration: duration, a0: 0, a1: 3, a2: 0, counts: counts)
     }
 
+    func testFitPointsFollowTheLineOnItsContinuum() throws {
+        let fit = try XCTUnwrap(Detection.fit(spectrum(level: 100, lineArea: 5000), line: GammaLine(energy: 661.7, emitter: "Cs-137", intensity: 0.85, sourceID: "Cs-137")))
+        XCTAssertGreaterThan(fit.points.count, 8)
+        for point in fit.points {
+            XCTAssertEqual(point.continuum, 100, accuracy: 2)
+            XCTAssertEqual(point.model, point.value, accuracy: 3)
+            XCTAssertLessThan(abs(point.residual), 0.5)
+        }
+        // The fitted curve holds the area: summed over the window, 99.96 % of a Gaussian lies within ±1.5 FWHM.
+        XCTAssertEqual(fit.points.reduce(0) { $0 + $1.model - $1.continuum }, fit.area, accuracy: 0.01 * fit.area)
+    }
+
     func testFlatContinuumIsNotDetected() throws {
         let result = try XCTUnwrap(Detection.analyze(spectrum(level: 100), energy: 661.7))
         XCTAssertEqual(result.net, 0, accuracy: 1e-9)

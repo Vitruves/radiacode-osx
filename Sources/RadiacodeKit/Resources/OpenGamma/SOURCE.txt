@@ -1,0 +1,3 @@
+Open Gamma Project, Gamma Spectrum Database. GPLv3. See COPYING.txt.
+https://github.com/OpenGammaProject/Gamma-Spectrum-Database/tree/60d3382af94f3db69775de0f7795dbd21386c768
+RadioCount adaptation: signed counts from the published Plotly traces grouped into 2 keV intervals. Original exports and measurement notes are in originals.zip.

@@ -18,6 +18,20 @@ public struct Spectrum: Codable, Equatable, Sendable {
 
     public var total: Int { counts.reduce(0, +) }
 
+    public var energyCalibration: EnergyCalibration { EnergyCalibration(a0: a0, a1: a1, a2: a2) }
+
+    public enum BackgroundMismatch: Equatable, Sendable {
+        case channelCount, calibration, duration
+    }
+
+    /// Channel-by-channel subtraction needs the same native energy grid and a timed reference.
+    public func backgroundMismatch(with background: Spectrum) -> BackgroundMismatch? {
+        guard !counts.isEmpty, counts.count == background.counts.count else { return .channelCount }
+        guard energyCalibration == background.energyCalibration else { return .calibration }
+        guard background.duration.isFinite, background.duration > 0 else { return .duration }
+        return nil
+    }
+
     /// Mean count rate over the measurement, in counts per second.
     public var countRate: Double { duration > 0 ? Double(total) / duration : 0 }
 
@@ -41,7 +55,7 @@ public struct Spectrum: Codable, Equatable, Sendable {
     /// variance (Poisson). Without a usable background, returns the raw counts.
     public func netCounts(subtracting background: Spectrum?) -> (values: [Double], variances: [Double]) {
         let raw = counts.map(Double.init)
-        guard let background, background.counts.count == counts.count, background.duration > 0 else {
+        guard let background, backgroundMismatch(with: background) == nil else {
             return (raw, raw.map { max($0, 1) })
         }
         let scale = duration / background.duration

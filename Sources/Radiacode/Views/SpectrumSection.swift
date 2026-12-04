@@ -15,6 +15,9 @@ struct SpectrumPlot {
         let peak: Peak
         let value: Double // height of the plotted curve at the peak
         let color: Color? // the source's colour when the peak belongs to a probable source
+        /// Whether the nuclide is written above the marker. Among peaks too close for their labels to fit side
+        /// by side, only the most significant is named; the others keep their marker, and zooming names them.
+        var isLabelled = true
         var id: Int { peak.id }
     }
 
@@ -33,11 +36,13 @@ struct SpectrumPlot {
 
     static let maximumMarkers = 16
 
-    init(spectrum: Spectrum, model: AppModel, overlay: Spectrum?, smoothing: SmoothingLevel, scale: SpectrumScale, continuumMode: ContinuumMode = .hidden, showPeaks: Bool, zoom: ClosedRange<Double>?) {
+    init(spectrum: Spectrum, model: AppModel, overlay: Spectrum?, smoothing: SmoothingLevel, scale: SpectrumScale, continuumMode: ContinuumMode = .hidden, sharpen: Bool = false, showPeaks: Bool, zoom: ClosedRange<Double>?) {
         let full = spectrum.energyRange
         domain = zoom ?? max(0, full.lowerBound)...max(full.upperBound, full.lowerBound + 1)
 
-        var values = Smoothing.gaussian(Self.withoutOverflow(spectrum.netCounts(subtracting: model.activeBackground).values), sigma: smoothing.sigma)
+        var values = Self.withoutOverflow(spectrum.netCounts(subtracting: model.activeBackground).values)
+        if sharpen { values = Deconvolution.sharpen(values, calibration: spectrum) }
+        values = Smoothing.gaussian(values, sigma: smoothing.sigma)
         if continuumMode != .hidden {
             let estimate = Continuum.snip(values, calibration: spectrum)
             if continuumMode == .removed {
@@ -49,7 +54,7 @@ struct SpectrumPlot {
         if scale == .squareRoot { values = values.map { max($0, 0) } } // no square root below zero
         points = Self.points(values, spectrum, in: domain)
 
-        if let overlay, overlay.counts.count == spectrum.counts.count, overlay.duration > 0 {
+        if let overlay, spectrum.backgroundMismatch(with: overlay) == nil {
             let factor = spectrum.duration / overlay.duration
             // The reference is drawn at least lightly smoothed: it is a shape to compare against, and its raw
             // channel-to-channel noise would hide the measurement drawn over it. The analysis never sees this.
@@ -67,6 +72,13 @@ struct SpectrumPlot {
                     let color = source.flatMap { probable.contains($0) ? model.color(for: $0) : nil }
                     return Marker(peak: peak, value: values[peak.channel], color: color)
                 }
+                .sorted { $0.peak.energy < $1.peak.energy }
+            let reach = (domain.upperBound - domain.lowerBound) / 16 // about the width of a label
+            for index in markers.indices {
+                markers[index].isLabelled = !markers.contains {
+                    $0.peak.significance > markers[index].peak.significance && abs($0.peak.energy - markers[index].peak.energy) < reach
+                }
+            }
         }
 
         references = model.referenceSources.sorted().flatMap { id in
@@ -120,6 +132,7 @@ struct SpectrumSection: View {
     @AppStorage("showSpectrogram") private var showSpectrogram = true
     @AppStorage("continuumMode") private var continuumMode = ContinuumMode.hidden
     @AppStorage(PlotTheme.key) private var theme = PlotTheme.instrument
+    @AppStorage("sharpenPeaks") private var sharpen = false
     @State private var plotFrame = CGRect.zero
 
     static let coordinateSpace = "spectrum-section"
@@ -127,13 +140,21 @@ struct SpectrumSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            if let candidate = model.referenceCandidate {
+                HStack(spacing: 6) {
+                    Label("Piste par comparaison · \(candidate.name)", systemImage: "waveform")
+                        .font(.callout.weight(.medium))
+                    Text(candidate.origin.title).font(.caption).foregroundStyle(.secondary)
+                    InfoButton(title: String(localized: "Comparaison spectrale"), text: Explain.referenceCandidate)
+                }
+            }
             SpectrumControls(model: model, mode: mode).equatable()
             if let progress = model.acquisitionProgress {
                 AcquisitionBanner(progress: progress, label: model.acquisitionLabel, onCancel: model.cancelBackgroundAcquisition)
             }
             if let spectrum = model.displayedSpectrum {
-                let overlay = showBackground && !model.subtractBackground ? model.background?.spectrum : nil
-                let plot = SpectrumPlot(spectrum: spectrum, model: model, overlay: overlay, smoothing: smoothing, scale: scale, continuumMode: mode == .simple ? .hidden : continuumMode, showPeaks: showPeaks, zoom: zoom)
+                let overlay = showBackground && !model.subtractBackground ? model.compatibleBackground : nil
+                let plot = SpectrumPlot(spectrum: spectrum, model: model, overlay: overlay, smoothing: smoothing, scale: scale, continuumMode: mode == .simple ? .hidden : continuumMode, sharpen: mode != .simple && sharpen, showPeaks: showPeaks, zoom: zoom)
                 SpectrumChart(
                     plot: plot,
                     model: model,
@@ -145,7 +166,7 @@ struct SpectrumSection: View {
                     onResetZoom: { zoom = nil }
                 )
                 .frame(minHeight: 220, idealHeight: 360, maxHeight: .infinity)
-                if showSpectrogram, mode == .advanced {
+                if showSpectrogram, mode == .advanced, model.openedSample == nil {
                     SpectrogramView(
                         slices: model.slices,
                         calibration: spectrum,
@@ -178,36 +199,46 @@ struct SpectrumSection: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("Spectre gamma").font(.title2.bold()).lineLimit(1).fixedSize()
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
+            Text("Spectre gamma").font(.title3.weight(.semibold)).lineLimit(1).fixedSize()
             InfoButton(title: String(localized: "Lire un spectre gamma"), text: Explain.spectrum)
             if let spectrum = model.displayedSpectrum {
                 if model.spectrumMode == .recent {
-                    Chip(text: String(localized: "récent · \(RecentWindow.title(model.recentWindow))"), systemImage: "clock.arrow.circlepath", tint: .orange)
+                    Chip(text: String(localized: "récent · \(RecentWindow.title(model.recentWindow))"), tint: .orange)
                         .help(RecentWindow.explanation(model.recentWindow))
                 } else {
-                    Chip(text: Format.clock(spectrum.duration), systemImage: "timer")
+                    Chip(text: Format.clock(spectrum.duration))
                         .help("Durée du spectre cumulé")
                 }
-                Chip(text: String(localized: "\(spectrum.total.formatted()) coups"), systemImage: "number")
-                Chip(text: String(localized: "\(Format.number(spectrum.countRate, digits: 1)) cps"), systemImage: "speedometer")
+                Chip(text: String(localized: "\(spectrum.total.formatted()) coups"))
+                Chip(text: String(localized: "\(Format.number(spectrum.countRate, digits: 1)) cps"))
                     .help("Taux de comptage moyen du spectre affiché")
             }
+            if let opened = model.openedSample {
+                Chip(text: String(localized: "fichier « \(opened.name) »"), tint: .orange)
+                    .help("Échantillon enregistré le \(opened.savedAt.formatted(date: .long, time: .shortened)). La mesure en direct continue sans être affichée.")
+            }
+            if mode != .simple, sharpen {
+                Chip(text: String(localized: "pics affinés"), tint: .accentColor)
+                    .help("Tracé déconvolué : une vue, pas une mesure. Les pics et les sources sont toujours cherchés dans le spectre tel qu'il est compté.")
+            }
             if let fit = model.calibrationFit {
-                Chip(text: String(localized: "étalonnage corrigé"), systemImage: "ruler", tint: .accentColor)
+                Chip(text: String(localized: "étalonnage corrigé"), tint: .accentColor)
                     .help("Étalonnage ajusté sur \(fit.anchors.count) raies identifiées : écart moyen ramené de \(Format.number(fit.rmsBefore, digits: 1)) à \(Format.number(fit.rmsAfter, digits: 1)) keV. Rien n'est écrit dans l'appareil.")
             }
             if let background = model.activeBackground {
-                Chip(text: String(localized: "Fond soustrait"), systemImage: "minus.forwardslash.plus", tint: .accentColor)
+                Chip(text: String(localized: "Fond soustrait"), tint: .accentColor)
                     .help("Le bruit de fond enregistré (\(Format.duration(background.duration))) est retiré, ramené à la durée du spectre : le tracé montre les coups nets.")
+            } else if let mismatch = model.backgroundMismatch, model.subtractBackground || showBackground {
+                Text(mismatch.explanation).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
             if mode != .simple, continuumMode == .shown {
                 Legend(color: theme.continuum, text: "Continuum", dashed: true)
             } else if mode != .simple, continuumMode == .removed {
-                Chip(text: String(localized: "Continuum retiré"), systemImage: "scissors", tint: .secondary)
+                Chip(text: String(localized: "Continuum retiré"), tint: .secondary)
             }
-            if model.background != nil, showBackground, !model.subtractBackground {
+            if model.canUseBackground, showBackground, !model.subtractBackground {
                 Legend(color: theme.backgroundCurve, text: String(localized: "Bruit de fond"), dashed: false)
                     .help("Le bruit de fond enregistré, ramené à la durée du spectre et légèrement lissé")
             }
@@ -254,12 +285,13 @@ private struct AcquisitionBanner: View {
 
 private struct Chip: View {
     let text: String
-    let systemImage: String
     var tint: Color = .secondary
 
     var body: some View {
-        Label(text, systemImage: systemImage)
+        // Plain figures: the units say what each one is, an icon in front of every number only adds clutter.
+        Text(text)
             .font(.callout)
+            .lineLimit(1)
             .monospacedDigit()
             .foregroundStyle(tint)
     }
@@ -308,16 +340,21 @@ private struct SpectrumControls: View, Equatable {
     @AppStorage("continuumMode") private var continuumMode = ContinuumMode.hidden
     @AppStorage(PlotTheme.key) private var theme = PlotTheme.instrument
     @AppStorage("showGrid") private var showGrid = true
+    @AppStorage("sharpenPeaks") private var sharpen = false
 
     static func == (a: Self, b: Self) -> Bool { a.mode == b.mode && a.model === b.model }
 
     var body: some View {
         FlowLayout(spacing: 14) {
+            Toggle("Inférence spectrale", isOn: $model.referenceInferenceEnabled)
+                .toggleStyle(.switch)
+                .fixedSize()
             HStack(spacing: 12) {
                 Picker("Spectre", selection: $model.spectrumMode) {
                     ForEach(AppModel.SpectrumMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .disabled(model.openedSample != nil)
                 .help("Cumulé : depuis la dernière réinitialisation. Récent : seulement les dernières secondes, pour chercher une source en se déplaçant.")
                 Picker("Fenêtre", selection: $model.recentWindow) {
                     ForEach(RecentWindow.choices, id: \.self) { Text(RecentWindow.title($0)).tag($0) }
@@ -362,6 +399,7 @@ private struct SpectrumControls: View, Equatable {
                     Picker("Continuum (SNIP)", selection: $continuumMode) {
                         ForEach(ContinuumMode.allCases) { Text($0.title).tag($0) }
                     }
+                    Toggle("Affiner les pics (déconvolution)", isOn: $sharpen)
                 }
                 Divider()
                 Picker("Thème du spectre", selection: $theme) {

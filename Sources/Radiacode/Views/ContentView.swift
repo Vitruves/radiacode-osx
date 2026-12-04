@@ -6,6 +6,9 @@ struct ContentView: View {
     @AppStorage("showBackground") private var showBackground = true
     @AppStorage("showInspector") private var showInspector = true
     @AppStorage("showHistory") private var showHistory = true
+    @AppStorage(ParticleView.key) private var showParticles = false
+    @State private var analysisTab = AnalysisTab.spectrum
+    @State private var detectionTab = DetectionTab.spectrum
     @State private var zoom: ClosedRange<Double>?
     @State private var selectedPeak: Peak.ID?
     @Environment(\.openWindow) private var openWindow
@@ -14,11 +17,25 @@ struct ContentView: View {
     private var measure: some View {
         VStack(spacing: 0) {
             LiveReadingsBar(model: model)
-                .padding([.horizontal, .top], 16)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             Divider()
-            SpectrumSection(model: model, mode: .simple, selectedPeak: $selectedPeak, zoom: $zoom, showBackground: showBackground)
-                .padding(16)
+            MeasureBar(model: model)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            Divider()
+            // The estimate sits beside the spectrum it is computed from, like the side panel of the other modes.
+            HStack(spacing: 0) {
+                SpectrumSection(model: model, mode: .simple, selectedPeak: $selectedPeak, zoom: $zoom, showBackground: showBackground)
+                    .padding(16)
+                if showParticles {
+                    Divider()
+                    ParticleView(model: model)
+                        .frame(width: 340)
+                        .transition(.move(edge: .trailing))
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: showParticles)
             Divider()
             IdentifiedStrip(model: model)
                 .padding(.horizontal, 16)
@@ -31,18 +48,24 @@ struct ContentView: View {
     private var analysis: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                SpectrumSection(model: model, mode: .advanced, selectedPeak: $selectedPeak, zoom: $zoom, showBackground: showBackground)
-                    .padding(16)
-                if showHistory {
-                    Divider()
-                    HistorySection(model: model)
-                        .frame(height: 170)
+                if analysisTab != .spectrum { DetailBar(title: analysisTab.title) { analysisTab = .spectrum } }
+                switch analysisTab {
+                case .spectrum:
+                    SpectrumSection(model: model, mode: .advanced, selectedPeak: $selectedPeak, zoom: $zoom, showBackground: showBackground)
                         .padding(16)
+                    if showHistory {
+                        Divider()
+                        HistorySection(model: model)
+                            .frame(height: 170)
+                            .padding(16)
+                    }
+                case .identification: IdentificationTable(model: model)
+                case .stability: StabilityTable(model: model)
                 }
             }
             if showInspector {
                 Divider()
-                InspectorView(model: model, selectedPeak: $selectedPeak, showBackground: $showBackground) { showInspector = false }
+                InspectorView(model: model, selectedPeak: $selectedPeak, showBackground: $showBackground, shown: analysisTab, onShow: { analysisTab = analysisTab == $0 ? .spectrum : $0 }) { showInspector = false }
                     .frame(width: 360)
                     .transition(.move(edge: .trailing))
             }
@@ -52,11 +75,18 @@ struct ContentView: View {
 
     private var detection: some View {
         HStack(spacing: 0) {
-            SpectrumSection(model: model, mode: .detection, selectedPeak: $selectedPeak, zoom: $zoom, showBackground: showBackground)
-                .padding(16)
+            VStack(spacing: 0) {
+                if detectionTab != .spectrum { DetailBar(title: detectionTab.title) { detectionTab = .spectrum } }
+                switch detectionTab {
+                case .spectrum:
+                    SpectrumSection(model: model, mode: .detection, selectedPeak: $selectedPeak, zoom: $zoom, showBackground: showBackground)
+                        .padding(16)
+                case .fit: FitView(model: model)
+                }
+            }
             if showInspector {
                 Divider()
-                DetectionPanel(model: model)
+                DetectionPanel(model: model, showsFit: detectionTab == .fit) { detectionTab = detectionTab == .fit ? .spectrum : .fit }
                     .frame(width: 420)
                     .transition(.move(edge: .trailing))
             }
@@ -80,6 +110,8 @@ struct ContentView: View {
         .toolbar { toolbar }
         .modifier(AppAppearanceSync())
         .sheet(isPresented: $showsStartupNotice) { StartupNotice() }
+        // On a view of its own: this one already carries the alert of failed operations.
+        .background { Color.clear.modifier(SessionPrompt(model: model, isWaiting: showsStartupNotice)) }
         .confirmationDialog(
             Text(model.pendingAction.map(model.title(for:)) ?? ""),
             isPresented: Binding(get: { model.pendingAction != nil }, set: { if !$0 { model.pendingAction = nil } }),
@@ -89,8 +121,8 @@ struct ContentView: View {
             switch action {
             case .resetSpectrum:
                 Button("Réinitialiser", role: .destructive) { model.resetSpectrum() }
-            case .resetDose:
-                Button("Réinitialiser la dose", role: .destructive) { model.resetDose() }
+            case .resetDose(let serialNumber):
+                Button("Réinitialiser la dose", role: .destructive) { model.resetDose(serialNumber: serialNumber) }
             case .recordBackground:
                 Button("Enregistrer et mesurer un échantillon") { model.recordBackground(thenMeasureSample: true) }
                 Button("Enregistrer seulement") { model.recordBackground(thenMeasureSample: false) }
@@ -115,6 +147,8 @@ struct ContentView: View {
         }
         .onChange(of: selectedPeak) {
             // Bring a peak picked in the list back into view.
+            // A peak picked in the side panel is shown on the spectrum.
+            if selectedPeak != nil, model.workspace == .analysis { analysisTab = .spectrum }
             guard let zoom, let peak = model.analysis.peaks.first(where: { $0.id == selectedPeak }) else { return }
             if !zoom.contains(peak.energy) { self.zoom = nil }
         }
@@ -141,11 +175,11 @@ struct ContentView: View {
                     .disabled(!model.hasSpectrum)
                 Divider()
                 Toggle("Soustraire le bruit de fond", isOn: $model.subtractBackground)
-                    .disabled(model.background == nil)
+                    .disabled(!model.canUseBackground)
                 Toggle("Superposer la courbe de fond", isOn: $showBackground)
-                    .disabled(model.background == nil || model.subtractBackground)
+                    .disabled(!model.canUseBackground || model.subtractBackground)
             } label: {
-                Label("Bruit de fond", systemImage: model.subtractBackground ? "minus.forwardslash.plus" : "square.stack.3d.down.right")
+                Label("Bruit de fond", systemImage: model.subtractBackground && model.canUseBackground ? "minus.forwardslash.plus" : "square.stack.3d.down.right")
             }
             .help("Bruit de fond : mesure, soustraction, superposition")
 
@@ -158,7 +192,7 @@ struct ContentView: View {
 
             Menu {
                 Button("Réinitialiser le spectre…") { model.pendingAction = .resetSpectrum }
-                Button("Réinitialiser la dose cumulée…") { model.pendingAction = .resetDose }
+                Button("Réinitialiser la dose de l’appareil…", action: model.requestDoseReset)
             } label: {
                 Label("Réinitialiser", systemImage: "arrow.counterclockwise")
             }
@@ -176,14 +210,15 @@ struct ContentView: View {
             Toggle(isOn: $showHistory) {
                 Label("Historique", systemImage: "chart.xyaxis.line")
             }
-            .disabled(model.workspace != .analysis)
+            .disabled(model.workspace != .analysis || analysisTab != .spectrum)
             .help("Afficher l'historique du débit (mode Analyse)")
 
-            Toggle(isOn: $showInspector) {
+            // In Measure the side panel is the alpha and beta estimate; elsewhere, the mode's own panel.
+            Toggle(isOn: model.workspace == .measure ? $showParticles : $showInspector) {
                 Label("Panneau latéral", systemImage: "sidebar.right")
             }
-            .disabled(model.workspace != .analysis && model.workspace != .detection)
-            .help("Replier ou déplier le panneau de droite (⌥⌘I, modes Analyse et Détection)")
+            .disabled(model.workspace == .nuclides)
+            .help("Afficher ou replier l'estimation alpha et bêta (mode Mesure), ou le panneau de droite (modes Analyse et Détection)")
         }
     }
 }
@@ -210,6 +245,8 @@ private struct StatusStrip: View {
             if let reading = model.reading {
                 Text("\(Format.significant(reading.doseRate)) µSv/h").fontWeight(.semibold)
                 Text("\(Format.number(reading.countRate, digits: 1)) cps").foregroundStyle(.secondary)
+            } else if model.isConnected {
+                Text("En attente de mesure").foregroundStyle(.secondary)
             }
             if let status = model.status {
                 Text("\(Format.number(status.temperature, digits: 0)) °C").foregroundStyle(.secondary)
@@ -248,7 +285,7 @@ private struct IdentifiedStrip: View {
                 let color = model.color(for: match.id)
                 Button { model.showNuclide(match.id) } label: {
                     HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 3).fill(match.isProbable ? color : .secondary).frame(width: 10, height: 10)
+                        Rectangle().fill(match.isProbable ? color : .secondary).frame(width: 9, height: 9)
                         Text(match.id).fontWeight(.semibold)
                         Text(match.confidence.title.lowercased()).foregroundStyle(.secondary)
                     }

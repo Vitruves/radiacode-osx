@@ -125,7 +125,7 @@ struct FitData {
         values = spectrum.netCounts(subtracting: background).values
         counts = spectrum.counts.map(Double.init)
         var variances = Self.localMean(spectrum.counts, energies: energies, keVPerChannel: keVPerChannel)
-        if let background, background.counts.count == count, background.duration > 0 {
+        if let background, spectrum.backgroundMismatch(with: background) == nil {
             let scale = spectrum.duration / background.duration
             let backgroundMean = Self.localMean(background.counts, energies: energies, keVPerChannel: keVPerChannel)
             for channel in variances.indices { variances[channel] += scale * scale * backgroundMean[channel] }

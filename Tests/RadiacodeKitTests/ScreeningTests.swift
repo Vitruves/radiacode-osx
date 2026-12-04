@@ -113,6 +113,86 @@ final class ScreeningTests: XCTestCase {
         XCTAssertEqual(Set(analysis.isotopes.filter(\.isProbable).map(\.id)), ["Th-232", "Rn-222", "K-40"])
     }
 
+    func testUraniumOreIsReadAsItsSeriesAndNothingElse() throws {
+        // A uranium mineral on the detector for 13 minutes, background subtracted: radium daughters, the
+        // 186 keV line shared by Ra-226 and U-235, and one broad peak near 84 keV made of bismuth X-rays
+        // and Th-234 (92.6 keV), which no library gamma line of the chain explains.
+        var generator = SeededGenerator(seed: 11)
+        let analysis = radiumDaughters(with: Self.uraniumLines, generator: &generator)
+        XCTAssertEqual(analysis.isotopes.filter(\.isProbable).map(\.id), ["Rn-222"])
+        let series = try XCTUnwrap(analysis.isotopes.first)
+
+        // The low peak is the chain's X-rays, not gallium or barium.
+        let low = try XCTUnwrap(analysis.peaks.first { (70...95).contains($0.energy) })
+        XCTAssertEqual(low.assignment?.emitter, "Bi Kα")
+        XCTAssertTrue(low.isConfirmed)
+        XCTAssertEqual(series.matchedXRays.map(\.emitter), ["Bi Kα"])
+        // X-rays neither count among the lines expected nor in the score.
+        XCTAssertFalse(series.expectedLines.contains(where: \.isXRay))
+
+        // 242, 295 and 352 keV stand too close for the peak search to give all three; the pattern fit does.
+        for energy in [241.99, 295.22, 351.93, 609.31] {
+            let line = try XCTUnwrap(series.matchedLines.first { $0.energy == energy }, "\(energy) keV")
+            XCTAssertGreaterThanOrEqual(series.lineSignificance[line.id] ?? 0, 3, "\(energy) keV")
+        }
+    }
+
+    /// Bismuth K X-rays that follow the decays of Pb-214 (rounded yields).
+    private static let bismuthXRays: [(Double, Double)] = [(74.8, 0.06), (77.1, 0.10), (87.3, 0.04)]
+    /// What uranium adds to its radium daughters: Th-234, its own K X-rays excited in the mineral, U-235.
+    private static let uraniumLines: [(Double, Double)] = [(92.6, 0.056), (94.7, 0.03), (98.4, 0.05), (185.7, 0.026)]
+
+    /// 13 minutes on a source of radium daughters and `extra` lines, analysed with the background subtracted.
+    private func radiumDaughters(with extra: [(Double, Double)], generator: inout SeededGenerator) -> SpectrumAnalysis {
+        let duration = 770.0
+        let lines = Detector.lines(of: "Rn-222", decays: 60, extra: Self.bismuthXRays + extra)
+        let sample = Detector.spectrum(Detector.add(Detector.expected(lines: lines, duration: duration, drift: Detector.drift),
+                                                    Detector.background(duration: duration)), duration: duration, generator: &generator)
+        return SpectrumAnalyzer.analyze(sample, background: background(1800, generator: &generator))
+    }
+
+    func testLowPeakPulledUpHintsAtUraniumItself() throws {
+        // Radium daughters give the same gamma lines with or without their uranium; Th-234 and uranium
+        // X-rays only move the centre of the one peak below 100 keV. With the yields of a mineral in
+        // equilibrium the shift is 2 to 5 keV, at the edge of what the hint requires: it must show for a
+        // clear case (uranium three times stronger next to the daughters, as in a mineral that lost much of
+        // its radon), and never for radium daughters alone.
+        var shifts: [Double] = []
+        for seed in 1...12 as ClosedRange<UInt64> {
+            var generator = SeededGenerator(seed: seed)
+            let rich = radiumDaughters(with: Self.uraniumLines.map { ($0.0, 3 * $0.1) }, generator: &generator)
+            XCTAssertEqual(rich.isotopes.filter(\.isProbable).map(\.id), ["Rn-222"], "seed \(seed)")
+            let hint = try XCTUnwrap(rich.uraniumParent, "seed \(seed)")
+            XCTAssertGreaterThan(hint.centroid, UraniumParentHint.daughtersOnly + 4)
+
+            let radium = radiumDaughters(with: [], generator: &generator)
+            XCTAssertEqual(radium.isotopes.filter(\.isProbable).map(\.id), ["Rn-222"], "seed \(seed)")
+            XCTAssertNil(radium.uraniumParent, "seed \(seed)")
+            if let low = radium.peaks.first(where: { (70...100).contains($0.energy) }) { shifts.append(low.energy - UraniumParentHint.daughtersOnly) }
+        }
+        // Radium alone stays well inside the margin, not just under it.
+        XCTAssertLessThan(shifts.map(abs).max() ?? .infinity, 2.5)
+    }
+
+    func testByProductsOfAStrongLineAreNamedAsSuch() throws {
+        // An hour on a strong single-line source: the peak search also flags the backscatter peak and the
+        // shoulder of the Compton edge. They belong to the line, not to whatever library line lies nearest;
+        // and the residue a peak read 1 % low leaves on its flank is not another source (K-40 read as Na-24).
+        var generator = SeededGenerator(seed: 2)
+        for (id, decays, backscatter, edge) in [("Cs-137", 400.0, 184.3, 477.3), ("K-40", 3000, 217.6, 1243.3)] {
+            let expected = Detector.add(Detector.expected(lines: Detector.lines(of: id, decays: decays), duration: 3600, drift: Detector.drift),
+                                        Detector.background(duration: 3600))
+            let analysis = SpectrumAnalyzer.analyze(Detector.spectrum(expected, duration: 3600, generator: &generator))
+            XCTAssertEqual(analysis.isotopes.filter(\.isProbable).map(\.id), [id])
+            let byProducts = analysis.peaks.compactMap(\.artefact)
+            XCTAssertTrue(byProducts.allSatisfy { $0.line.sourceID == id }, id)
+            XCTAssertEqual(byProducts.first { $0.kind == .backscatter }?.energy ?? 0, backscatter, accuracy: 0.5, id)
+            XCTAssertEqual(byProducts.first { $0.kind == .comptonEdge }?.energy ?? 0, edge, accuracy: 0.5, id)
+            // The line's own peak is never its own by-product.
+            XCTAssertTrue(analysis.peaks.filter(\.isConfirmed).allSatisfy { $0.artefact == nil }, id)
+        }
+    }
+
     func testLongThoriumSpectrumNamesOnlyThorium() {
         // With a million counts, Compton edges, escape peaks and the calibration drift make peaks that the
         // peak-by-peak identification reads as other sources; the screening explains them away.

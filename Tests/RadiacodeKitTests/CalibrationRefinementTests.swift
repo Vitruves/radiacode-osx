@@ -37,6 +37,13 @@ final class CalibrationRefinementTests: XCTestCase {
         XCTAssertFalse(anchors.contains(911.20), "911 keV is merged with 965 and 969 keV: not an anchor")
         XCTAssertEqual(fit.applied(to: spectrum).a1, fit.a1)
         XCTAssertEqual(fit.applied(to: spectrum).counts, spectrum.counts)
+        var recalibrated = spectrum
+        recalibrated.a1 += 0.1
+        XCTAssertFalse(fit.applies(to: recalibrated))
+        XCTAssertEqual(fit.applied(to: recalibrated), recalibrated)
+        var resized = spectrum
+        resized.counts.removeLast()
+        XCTAssertFalse(fit.applies(to: resized))
         // The same through the identification.
         XCTAssertNotNil(CalibrationRefinement.refine(spectrum, analysis: SpectrumAnalyzer.analyze(spectrum)))
     }

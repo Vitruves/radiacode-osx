@@ -8,9 +8,9 @@ extension HelpTopic {
 
         ## Four modes, in the toolbar
 
-        **Measure** shows the essentials: dose rate, spectrum and recognised sources. This is the everyday mode.
+        **Measure** shows the essentials: dose rate, spectrum and recognised sources. This is the everyday mode. Its “Sample” line gives the length of the measurement and compares it with the recorded background. “New sample” starts from zero in the app without erasing the Radiacode's spectrum, for a set duration if you wish, after which the measurement stops with a sound. “Pause” holds the count in the app: what the device counts in the meantime is left out on resuming. “Save” keeps the sample in a file to analyse later (“Open…” loads it in place of the live measurement, which goes on without being shown; “Back to live” returns to it), or writes a plain-text report: duration, counts, dose rate, comparison with the background, sources and peaks. A reopened sample is analysed afresh, with the background currently recorded if it has the same energy scale. The “α β” button (or the side panel, ⌥⌘I) opens beside the spectrum the running estimate of the alpha and beta particles emitted in the recognised sources: each source's activity comes from the net rate of its gamma lines, the crystal's efficiency and the distance you enter, then the decay chain gives the particles per second. It is an estimate within a factor of 2 for a bare point source, not a measurement. On opening, the app asks whether to resume the measurement in progress or start from zero.
 
-        **Analysis** adds every spectrum setting, the spectrogram, the history and a side panel: isotopes, contributions, peaks, line library, background.
+        **Analysis** adds every spectrum setting, the spectrogram, the history and a side panel: isotopes, count rate, contributions, peaks, calibration, background. In the Display menu, “Sharpen peaks” draws the deconvolved spectrum (Richardson-Lucy method): the peaks the crystal widens tighten up, and two lines about one peak width apart come apart. It is a view, and it amplifies noise: the peak search and the identification still work on the spectrum as counted. For a source that is only possible so far, the panel estimates how much more measurement it would take to conclude, if its signal holds. The line library has a window of its own (Analysis menu, ⌘L).
 
         **Detection** looks for one specific nuclide, even as a trace.
 
@@ -48,7 +48,13 @@ extension HelpTopic {
 
         Decays happen at random. On N counts, the statistical uncertainty is √N: 100 counts give ±10 %, 10,000 counts ±1 %. The percentage shown beside the value is the one the device reports for its own running average.
 
-        **The accumulated dose** is the sum of the dose rate since the last reset.
+        **Session dose** starts at zero when the app opens. It integrates gamma dose rates at the detector, including natural background, over the measured intervals. The Radiacode’s own dose counter is available in the Device window.
+
+        ## Distance and time
+
+        Gamma rays can reach you at a distance. Holding a sample brings your hand especially close to the source. A detector touching the sample measures the field at that location. To estimate the rate at your torso, place the detector where your torso would be.
+
+        For a source small compared with the distance, with no shielding and little scattering, its contribution to the dose rate varies approximately as **1/r²**. For example, moving from 10 to 20 cm from the centre of a small source reduces its contribution to about one quarter. Ambient background adds to that rate. This approximation becomes unreliable in contact with an extended sample. At a constant dose rate, dose is proportional to exposure time.
         """),
         HelpTopic(id: "spectrum", group: .measures, title: "Reading a gamma spectrum", symbol: "waveform.path.ecg", text: """
         The caesium iodide crystal gives a flash of light for each gamma photon, brighter the more energy the photon deposited. The device sorts these flashes into 1024 channels, converted to energy (keV) by a calibration: E = a₀ + a₁·c + a₂·c².
@@ -137,7 +143,7 @@ extension HelpTopic {
 
         **Highly probable**: at least 3 lines found and 60 % of the expected signal. **Probable**: the main line and at least half of the signal. **Possible**: compatible, but not enough to conclude. **Improbable**: almost none of the expected signal, or a lone line below 150 keV next to a well-identified source (americium-241 at 59.5 keV near a thorium source, for example): most often an X-ray or backscatter from that source.
 
-        The panel shows "12/17": 12 lines found out of 17 expected. The bar gives the share of the expected signal, not a probability.
+        For each source, the panel lists its lines with their expected strength and, for those found, by how many σ they stand above the continuum. "9 lines of 24 · 71 % of the expected signal" is the share of the signal that is found, not a probability. The bismuth X-rays that come with the uranium and thorium series (near 76 keV) are listed apart: they explain the peak they make, without counting in the identification.
 
         ## Fast detection
 
@@ -149,7 +155,7 @@ extension HelpTopic {
 
         ## Correcting the calibration
 
-        The device's calibration drifts, especially at high energy. Menu Analysis › Correct the calibration on the identified lines: the app fits the channel energies on at least three reliable, well-spread lines, and refuses when the fit is not trustworthy. The correction only affects what the app displays and analyses, for the current session: nothing is written to the device.
+        The device's calibration drifts, especially at high energy. When the offset shows, the panel says so below the peak list, with the Correct button (or menu Analysis › Correct the calibration on the identified lines): the app fits the channel energies on at least three reliable, well-spread lines, and refuses when the fit is not trustworthy. The correction only affects what the app displays and analyses, for the current session: nothing is written to the device.
 
         ## Contributions
 
@@ -249,7 +255,7 @@ extension HelpTopic {
 
         **Reset the spectrum** erases the spectrum accumulated in the device; the measurement restarts from zero.
 
-        **Reset the accumulated dose** sets the dose counter back to zero.
+        **Reset device dose** clears the Radiacode’s internal dose counter. Session dose starts at zero each time the app opens.
 
         ## Device settings
 

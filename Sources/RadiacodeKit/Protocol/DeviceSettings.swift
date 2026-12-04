@@ -254,6 +254,10 @@ public struct EnergyCalibration: Equatable, Sendable {
     public var a1: Double
     public var a2: Double
 
+    init(a0: Double, a1: Double, a2: Double) {
+        (self.a0, self.a1, self.a2) = (a0, a1, a2)
+    }
+
     public func energy(ofChannel channel: Int) -> Double {
         let c = Double(channel)
         return a0 + a1 * c + a2 * c * c

@@ -9,6 +9,7 @@ APP=Radiacode.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Radiacode "$APP/Contents/MacOS/Radiacode"
+cp -R Sources/RadiacodeKit/Resources/OpenGamma "$APP/Contents/Resources/"
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi

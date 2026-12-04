@@ -127,7 +127,6 @@ private struct HoverCard: View {
 
     var body: some View {
         let lines = GammaLibrary.candidates(near: peak?.energy ?? point.energy)
-        let identified = Set(model.analysis.isotopes.map(\.id))
         let isNet = model.activeBackground != nil
 
         VStack(alignment: .leading, spacing: 8) {
@@ -174,7 +173,8 @@ private struct HoverCard: View {
                     .foregroundStyle(.secondary)
                 Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 5) {
                     ForEach(lines) { line in
-                        let isIdentified = identified.contains(line.sourceID)
+                        let match = model.analysis.isotopes.first { $0.id == line.sourceID }
+                        let isIdentified = match?.isProbable == true
                         GridRow {
                             Circle()
                                 .fill(isIdentified ? model.color(for: line.sourceID) : Color.clear)
@@ -182,9 +182,12 @@ private struct HoverCard: View {
                                 .frame(width: 8, height: 8)
                             Text(line.emitter).fontWeight(.semibold)
                             Text("\(Format.number(line.energy, digits: 1)) keV").monospacedDigit()
-                            Text(GammaLibrary.source(id: line.sourceID)?.name ?? line.sourceID)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                            VStack(alignment: .leading) {
+                                Text(GammaLibrary.source(id: line.sourceID)?.name ?? line.sourceID)
+                                    .lineLimit(1)
+                                if let match { Text(match.confidence.title).font(.caption) }
+                            }
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }

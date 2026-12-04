@@ -49,4 +49,15 @@ final class AnalysisTests: XCTestCase {
     func testFlatSpectrumHasNoPeaks() {
         XCTAssertTrue(SpectrumAnalyzer.analyze(spectrum(peaks: [])).peaks.isEmpty)
     }
+
+    func testEmptyAndBelowThresholdSpectraHaveNoIdentificationsOrFits() throws {
+        let source = try XCTUnwrap(GammaLibrary.source(id: "Cs-137"))
+        for counts in [[], [3, 5, 2]] as [[Int]] {
+            let spectrum = Spectrum(duration: 1, a0: 0, a1: 3, a2: 0, counts: counts)
+            let analysis = SpectrumAnalyzer.analyze(spectrum)
+            XCTAssertTrue(analysis.isotopes.isEmpty)
+            XCTAssertTrue(analysis.peaks.isEmpty)
+            XCTAssertTrue(Detection.search(spectrum, source: source).fits.isEmpty)
+        }
+    }
 }

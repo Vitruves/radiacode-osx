@@ -17,6 +17,8 @@ public struct CalibrationAnchor: Sendable, Equatable {
 
 /// A corrected energy calibration, E(keV) = a0 + a1·channel + a2·channel².
 public struct CalibrationFit: Sendable {
+    let originalCalibration: EnergyCalibration
+    let channelCount: Int
     public let a0: Double
     public let a1: Double
     public let a2: Double
@@ -32,9 +34,14 @@ public struct CalibrationFit: Sendable {
 
     public func energy(ofChannel channel: Double) -> Double { a0 + a1 * channel + a2 * channel * channel }
 
-    /// `spectrum` with this calibration in place of its own.
+    public func applies(to spectrum: Spectrum) -> Bool {
+        spectrum.energyCalibration == originalCalibration && spectrum.counts.count == channelCount
+    }
+
+    /// Applies this fit only to spectra on the grid used to fit it.
     public func applied(to spectrum: Spectrum) -> Spectrum {
-        Spectrum(duration: spectrum.duration, a0: a0, a1: a1, a2: a2, counts: spectrum.counts)
+        guard applies(to: spectrum) else { return spectrum }
+        return Spectrum(duration: spectrum.duration, a0: a0, a1: a1, a2: a2, counts: spectrum.counts)
     }
 }
 
@@ -125,6 +132,7 @@ public enum CalibrationRefinement {
 
             let d = correction.coefficients + [0, 0]
             let fit = CalibrationFit(
+                originalCalibration: spectrum.energyCalibration, channelCount: spectrum.counts.count,
                 a0: spectrum.a0 + d[0],
                 a1: spectrum.a1 + d[1] / lastChannel,
                 a2: spectrum.a2 + d[2] / (lastChannel * lastChannel),

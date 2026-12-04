@@ -67,6 +67,7 @@ struct SettingsView: View {
 private struct GeneralSettings: View {
     @AppStorage(AppLanguage.key) private var language = AppLanguage.english
     @AppStorage("showStartupNotice") private var showStartupNotice = true
+    @AppStorage(Sounds.chimeKey) private var chime = false
 
     var body: some View {
         Form {
@@ -89,6 +90,16 @@ private struct GeneralSettings: View {
             }
             Section {
                 Toggle("Rappeler les conseils de branchement au démarrage", isOn: $showStartupNotice)
+            }
+            Section {
+                Toggle("Signal quand une source devient probable", isOn: $chime)
+            } header: {
+                Text("Sons")
+            } footer: {
+                Text("Le signal retentit une fois par source, pour le spectre cumulé de la mesure en cours.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)

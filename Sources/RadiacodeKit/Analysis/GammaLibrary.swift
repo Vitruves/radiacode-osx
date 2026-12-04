@@ -6,6 +6,8 @@ public struct GammaLine: Identifiable, Hashable, Sendable {
     public let emitter: String // nuclide that emits the photon, e.g. "Bi-214"
     public let intensity: Double // photons per decay of the source
     public let sourceID: String
+    /// A K X-ray that follows the source's decays rather than a gamma line of its own (see `GammaSource.xrays`).
+    public var isXRay = false
     public var id: String { "\(sourceID)/\(emitter)/\(energy)" }
 }
 
@@ -15,13 +17,20 @@ public struct GammaSource: Identifiable, Sendable {
     public let name: String
     public let detail: String // where it is usually met
     public let lines: [GammaLine]
+    /// K X-rays emitted along with the gammas, strong enough to make a peak of their own below 100 keV.
+    /// They explain that peak once the source is identified by its gamma lines, and nothing more: they do
+    /// not identify the source (every heavy element near the detector fluoresces there, and a thin absorber
+    /// removes them), so they are kept out of `lines`, of the score and of every fit.
+    public let xrays: [GammaLine]
 
-    init(_ id: String, _ name: String, _ detail: String, _ lines: [(energy: Double, emitter: String, intensity: Double)]) {
+    init(_ id: String, _ name: String, _ detail: String, _ lines: [(energy: Double, emitter: String, intensity: Double)],
+         xrays: [(energy: Double, emitter: String, intensity: Double)] = []) {
         self.id = id
         // The library is written in French; the app's string table translates it.
         self.name = String(localized: String.LocalizationValue(name))
         self.detail = String(localized: String.LocalizationValue(detail))
         self.lines = lines.map { GammaLine(energy: $0.energy, emitter: $0.emitter, intensity: $0.intensity, sourceID: id) }
+        self.xrays = xrays.map { GammaLine(energy: $0.energy, emitter: $0.emitter, intensity: $0.intensity, sourceID: id, isXRay: true) }
     }
 }
 
@@ -29,13 +38,17 @@ public struct GammaSource: Identifiable, Sendable {
 public enum GammaLibrary {
     public static let sources: [GammaSource] = [
         // Natural decay chains
-        GammaSource("Rn-222", "Radon 222 / Radium 226 (série U-238)", "Radon de l'air et des sols, minéraux uranifères, cadrans lumineux au radium", [
-            (53.23, "Pb-214", 0.011), (186.21, "Ra-226", 0.036), (241.99, "Pb-214", 0.073), (295.22, "Pb-214", 0.184),
+        GammaSource("Rn-222", "Série de l'uranium 238 : radium 226, radon 222 et leurs descendants", "Radon de l'air et des sols, minéraux uranifères, cadrans lumineux au radium", [
+            (53.23, "Pb-214", 0.011), (186.211, "Ra-226", 0.03555), (241.99, "Pb-214", 0.073), (295.22, "Pb-214", 0.184),
             (351.93, "Pb-214", 0.356), (609.31, "Bi-214", 0.455), (665.45, "Bi-214", 0.015), (768.36, "Bi-214", 0.049),
             (806.17, "Bi-214", 0.013), (934.06, "Bi-214", 0.031), (1120.29, "Bi-214", 0.149), (1155.19, "Bi-214", 0.016),
             (1238.11, "Bi-214", 0.058), (1281.00, "Bi-214", 0.014), (1377.67, "Bi-214", 0.040), (1401.50, "Bi-214", 0.013),
             (1407.98, "Bi-214", 0.024), (1509.23, "Bi-214", 0.021), (1729.60, "Bi-214", 0.029), (1764.49, "Bi-214", 0.153),
             (1847.42, "Bi-214", 0.020), (2118.55, "Bi-214", 0.012), (2204.21, "Bi-214", 0.049), (2447.86, "Bi-214", 0.015),
+        ], xrays: [
+            // Bismuth Kα1 and Kα2 after the β decay of Pb-214 (77.1 and 74.8 keV, about 10 % and 6 %), as
+            // the single peak the detector makes of them.
+            (76.2, "Bi Kα", 0.16),
         ]),
         GammaSource("Pb-210", "Plomb 210 (radon vieilli)", "Descendant à vie longue du radon : dépôts, vieux plomb, poussières", [
             (46.54, "Pb-210", 0.043),
@@ -47,12 +60,17 @@ public enum GammaLibrary {
             (727.33, "Bi-212", 0.066), (763.13, "Tl-208", 0.006), (785.37, "Bi-212", 0.011), (794.95, "Ac-228", 0.043),
             (860.56, "Tl-208", 0.045), (911.20, "Ac-228", 0.258), (964.77, "Ac-228", 0.050), (968.97, "Ac-228", 0.158),
             (1588.19, "Ac-228", 0.032), (1620.50, "Bi-212", 0.015), (1630.63, "Ac-228", 0.016), (2614.51, "Tl-208", 0.359),
+        ], xrays: [
+            // Bismuth Kα after the β decay of Pb-212 (about 17 % and 10 %).
+            (76.2, "Bi Kα", 0.27),
         ]),
         GammaSource("U-238", "Uranium 238", "Uranium naturel ou appauvri : verre et céramiques à l'uranium, minerais", [
-            (63.29, "Th-234", 0.037), (92.60, "Th-234", 0.055), (766.36, "Pa-234m", 0.0032), (1001.03, "Pa-234m", 0.0084),
+            // DDEP / LNHB, Th-234_tables.pdf and Pa-234m_tables.pdf, gamma emissions per decay.
+            // The RC-103 merges the 92.38 and 92.80 keV lines (2.18% and 2.15%) into one peak.
+            (63.30, "Th-234", 0.0375), (92.59, "Th-234", 0.0433), (766.361, "Pa-234m", 0.00323), (1001.026, "Pa-234m", 0.00847),
         ]),
         GammaSource("U-235", "Uranium 235", "Uranium naturel ou enrichi", [
-            (143.76, "U-235", 0.110), (163.36, "U-235", 0.051), (185.72, "U-235", 0.572), (205.31, "U-235", 0.050),
+            (143.767, "U-235", 0.1094), (163.356, "U-235", 0.0508), (185.720, "U-235", 0.570), (205.316, "U-235", 0.0502),
         ]),
         GammaSource("Rn-219", "Actinon (Rn-219, série U-235)", "Descendants de l'uranium 235 : minerais riches, sources au radium anciennes", [
             (269.46, "Ra-223", 0.139), (271.23, "Rn-219", 0.108), (351.06, "Bi-211", 0.130), (401.81, "Rn-219", 0.066),
@@ -197,15 +215,22 @@ public enum GammaLibrary {
         ]),
     ]
 
-    public static let lines: [GammaLine] = sources.flatMap(\.lines).sorted { $0.energy < $1.energy }
+    /// Every line a peak can be labelled with, companion X-rays included.
+    public static let lines: [GammaLine] = sources.flatMap { $0.lines + $0.xrays }.sorted { $0.energy < $1.energy }
 
     private static let sourcesByID = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
 
     public static func source(id: String) -> GammaSource? { sourcesByID[id] }
 
-    /// Peak width (FWHM, keV) of the RC-103's CsI(Tl) crystal: about 8.4 % at 662 keV, scaling with √E.
+    /// Relative peak width (FWHM / E) at 662 keV the analysis assumes for the RC-103's CsI(Tl) crystal.
+    public static let nominalRelativeWidth = 0.084
+    /// Width of this detector's peaks over the assumed one, as `Resolution.measure` finds it. Set around an
+    /// analysis with `$resolutionScale.withValue`: everything that uses a peak width then follows.
+    @TaskLocal public static var resolutionScale = 1.0
+
+    /// Peak width (FWHM, keV): about 8.4 % at 662 keV, scaling with √E, times `resolutionScale`.
     public static func fwhm(at energy: Double) -> Double {
-        0.084 * (661.66 * max(energy, 1)).squareRoot()
+        resolutionScale * nominalRelativeWidth * (661.66 * max(energy, 1)).squareRoot()
     }
 
     /// A peak centred at `energy` can come from any line this close (half the peak width).

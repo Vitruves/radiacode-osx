@@ -30,6 +30,12 @@ struct RadiacodeApp: App {
         }
         .defaultSize(width: 1100, height: 680)
 
+        Window("Bibliothèque de raies", id: "library") {
+            LibraryList(model: model)
+                .frame(minWidth: 380, minHeight: 420)
+        }
+        .defaultSize(width: 440, height: 720)
+
         Window("Aide de Radiacode", id: "help") {
             HelpView()
                 .frame(minWidth: 760, minHeight: 520)

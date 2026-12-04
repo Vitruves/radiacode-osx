@@ -4,6 +4,9 @@ import SwiftUI
 /// Targeted search for one source that may be barely present: every line fitted, then combined.
 struct DetectionPanel: View {
     @Bindable var model: AppModel
+    /// Whether the window's centre shows the fit, and how to open or close it.
+    var showsFit = false
+    var onShowFit: () -> Void = {}
     @AppStorage("backgroundMinutes") private var backgroundMinutes = 0
 
     /// Significance (σ) above which the source is declared detected, and above which it is worth a longer look.
@@ -21,6 +24,8 @@ struct DetectionPanel: View {
 
                 if let search = model.sourceSearch, let spectrum = model.displayedSpectrum, !search.fits.isEmpty {
                     verdict(search)
+                    SectionLink("Raies ajustées", detail: "Tracé et résidus", isOpen: showsFit, action: onShowFit)
+                        .help("Chaque raie avec sa courbe ajustée, le continuum et ce que l'ajustement laisse de côté")
                     lines(search)
                     if let main = search.fits.first { currie(main, search: search) }
                     advice(search, spectrum: spectrum)
@@ -99,7 +104,7 @@ struct DetectionPanel: View {
     }
 
     private func lines(_ search: SourceSearch) -> some View {
-        GroupBox("Raies ajustées") {
+        GroupBox {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
                 GridRow {
                     Text("Énergie")
@@ -132,6 +137,18 @@ struct DetectionPanel: View {
                 LabeledContent("Aire nette", value: String(localized: "\(Format.number(main.area, digits: 0)) ± \(Format.number(main.sigma, digits: 0)) coups"))
                 LabeledContent("Seuil de décision L_C", value: String(localized: "\(Format.number(main.decisionThreshold, digits: 0)) coups"))
                 LabeledContent("Limite de détection L_D", value: String(localized: "\(Format.number(main.detectionLimit, digits: 0)) coups"))
+                if let limits = main.limits {
+                    // ISO 11929: what can be said of the true net count, which cannot be negative.
+                    LabeledContent("Valeur vraie (95 %)", value: main.area > main.decisionThreshold
+                        ? String(localized: "\(Format.number(limits.lower, digits: 0)) à \(Format.number(limits.upper, digits: 0)) coups")
+                        : String(localized: "moins de \(Format.number(limits.upperLimit, digits: 0)) coups"))
+                        .help("Selon ISO 11929 : intervalle qui contient la valeur vraie avec 95 % de probabilité si la raie est détectée, sinon limite sous laquelle elle se trouve avec 95 % de probabilité. Jamais négatif, contrairement à « aire ± incertitude ».")
+                    if search.duration > 0 {
+                        LabeledContent("Taux vrai (95 %)", value: main.area > main.decisionThreshold
+                            ? String(localized: "\(Format.significant(limits.lower / search.duration * 60)) à \(Format.significant(limits.upper / search.duration * 60)) coups/min")
+                            : String(localized: "moins de \(Format.significant(limits.upperLimit / search.duration * 60)) coups/min"))
+                    }
+                }
                 if search.duration > 0 {
                     LabeledContent("Taux net", value: String(localized: "\(Format.significant(main.area / search.duration * 60)) coups/min"))
                 }
@@ -151,7 +168,9 @@ struct DetectionPanel: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
                 if let record = model.background {
-                    if model.activeBackground == nil {
+                    if let mismatch = model.backgroundMismatch {
+                        Text(mismatch.explanation)
+                    } else if model.activeBackground == nil {
                         Text("Un fond de \(Format.duration(record.spectrum.duration)) est enregistré mais n'est pas soustrait.")
                         Toggle("Soustraire le bruit de fond", isOn: $model.subtractBackground)
                     } else {

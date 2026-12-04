@@ -85,9 +85,9 @@ struct HelpTopic: Identifiable {
 
         ## Quatre modes, dans la barre d'outils
 
-        **Mesure** montre l'essentiel : le débit de dose, le spectre et les sources reconnues. C'est le mode pour tous les jours.
+        **Mesure** montre l'essentiel : le débit de dose, le spectre et les sources reconnues. C'est le mode pour tous les jours. Sa ligne « Échantillon » donne la durée de la mesure et la compare au bruit de fond enregistré. « Nouvel échantillon » repart de zéro dans l'app sans effacer le spectre du Radiacode, au besoin pour une durée fixée, au bout de laquelle la mesure s'arrête avec un signal sonore. « Pause » suspend le comptage dans l'app : ce que l'appareil compte entre-temps est laissé de côté à la reprise. « Enregistrer » garde l'échantillon dans un fichier pour l'analyser plus tard (« Ouvrir… » le recharge à la place de la mesure en direct, qui continue sans être affichée ; « Revenir au direct » la retrouve), ou écrit un rapport en texte : durée, comptage, débit de dose, comparaison au fond, sources et pics. Un échantillon rouvert est analysé de nouveau, avec le bruit de fond actuellement enregistré s'il a la même échelle d'énergie. Le bouton « α β » (ou le panneau latéral, ⌥⌘I) ouvre à côté du spectre l'estimation en continu des particules alpha et bêta émises dans les sources reconnues : l'activité de chaque source est tirée du taux net de ses raies gamma, de l'efficacité du cristal et de la distance que vous indiquez, puis la chaîne de désintégration donne les particules par seconde. C'est une estimation à un facteur 2 près pour une source ponctuelle et nue, pas une mesure. À l'ouverture, l'app demande s'il faut reprendre la mesure en cours ou repartir de zéro.
 
-        **Analyse** ajoute tous les réglages du spectre, le spectrogramme, l'historique et un panneau latéral : isotopes, contributions, pics, bibliothèque de raies, bruit de fond.
+        **Analyse** ajoute tous les réglages du spectre, le spectrogramme, l'historique et un panneau latéral : isotopes, comptage, contributions, pics, étalonnage, bruit de fond. Dans le menu Affichage, « Affiner les pics » trace le spectre déconvolué (méthode de Richardson-Lucy) : les pics que le cristal élargit se resserrent, et deux raies voisines d'environ une largeur de pic se séparent. C'est une vue, le bruit y est amplifié : la recherche des pics et l'identification se font toujours sur le spectre compté. Pour une source encore seulement possible, le panneau estime la durée de mesure qu'il faudrait de plus pour conclure, si son signal se maintient. La bibliothèque de raies a sa propre fenêtre (menu Analyse, ⌘L).
 
         **Détection** cherche un nucléide précis, même à l'état de trace.
 
@@ -125,7 +125,13 @@ struct HelpTopic: Identifiable {
 
         Les désintégrations arrivent au hasard. Sur N coups comptés, l'incertitude statistique est de √N : 100 coups donnent ±10 %, 10 000 coups ±1 %. Le pourcentage affiché à côté de la valeur est celui que l'appareil annonce pour sa propre moyenne glissante.
 
-        **La dose cumulée** est la somme du débit de dose depuis la dernière remise à zéro.
+        **La dose de la session** part de zéro à l’ouverture de l’app. Elle cumule les débits gamma mesurés à l’emplacement du détecteur, fond naturel compris, pendant les périodes de mesure. Le compteur propre au Radiacode reste consultable dans la fenêtre Appareil.
+
+        ## Distance et durée
+
+        Les rayons gamma peuvent atteindre le corps à distance. Tenir un échantillon rapproche surtout la main de la source. Un détecteur posé contre l’échantillon mesure le champ à cet endroit. Pour estimer le débit au niveau du torse, placez le détecteur à la position du torse.
+
+        Pour une source petite devant la distance, sans écran et avec peu de diffusion, le débit dû à la source varie approximativement comme **1/r²**. Par exemple, passer de 10 à 20 cm du centre d’une petite source ramène sa contribution à environ un quart. Le fond ambiant s’y ajoute. Au contact d’un échantillon étendu, cette approximation devient peu fiable. À débit constant, la dose reçue est proportionnelle au temps d’exposition.
         """),
         HelpTopic(id: "spectrum", group: .measures, title: "Lire un spectre gamma", symbol: "waveform.path.ecg", text: """
         Le cristal d'iodure de césium émet un éclair de lumière pour chaque photon gamma, d'autant plus fort que le photon a déposé d'énergie. L'appareil classe ces éclairs dans 1024 canaux, convertis en énergie (keV) par un étalonnage : E = a₀ + a₁·c + a₂·c².
@@ -214,7 +220,7 @@ struct HelpTopic: Identifiable {
 
         **Très probable** : au moins 3 raies trouvées et 60 % du signal attendu. **Probable** : la raie principale et au moins la moitié du signal. **Possible** : compatible, mais insuffisant pour conclure. **Improbable** : presque rien du signal attendu, ou une raie isolée sous 150 keV à côté d'une source bien identifiée (l'américium 241 à 59,5 keV près d'une source de thorium, par exemple) : c'est le plus souvent un rayon X ou de la rétrodiffusion de cette source.
 
-        Le panneau affiche « 12/17 » : 12 raies trouvées sur 17 attendues. La barre donne la part du signal attendu, pas une probabilité.
+        Pour chaque source, le panneau liste ses raies avec leur force attendue et, pour celles qui sont trouvées, de combien de σ elles dépassent le fond. « 9 raies sur 24 · 71 % du signal attendu » donne la part du signal retrouvée, pas une probabilité. Les rayons X du bismuth qui accompagnent les séries de l'uranium et du thorium (vers 76 keV) sont listés à part : ils expliquent le pic qu'ils forment, sans compter dans l'identification.
 
         ## Détection rapide
 
@@ -226,7 +232,7 @@ struct HelpTopic: Identifiable {
 
         ## Corriger l'étalonnage
 
-        L'étalonnage de l'appareil dérive, surtout à haute énergie. Menu Analyse › Corriger l'étalonnage sur les raies identifiées : l'app ajuste l'énergie des canaux sur au moins trois raies sûres et bien réparties, et refuse si l'ajustement n'est pas fiable. La correction ne concerne que l'affichage et l'analyse de l'app, pour la session en cours : rien n'est écrit dans l'appareil.
+        L'étalonnage de l'appareil dérive, surtout à haute énergie. Quand l'écart se voit, le panneau le signale sous la liste des pics, avec le bouton Corriger (ou menu Analyse › Corriger l'étalonnage sur les raies identifiées) : l'app ajuste l'énergie des canaux sur au moins trois raies sûres et bien réparties, et refuse si l'ajustement n'est pas fiable. La correction ne concerne que l'affichage et l'analyse de l'app, pour la session en cours : rien n'est écrit dans l'appareil.
 
         ## Les contributions
 
@@ -326,7 +332,7 @@ struct HelpTopic: Identifiable {
 
         **Réinitialiser le spectre** efface le spectre accumulé dans l'appareil ; la mesure repart de zéro.
 
-        **Réinitialiser la dose cumulée** remet le compteur de dose à zéro.
+        **Réinitialiser la dose de l’appareil** remet à zéro le compteur interne du Radiacode. La dose de la session repart de zéro à chaque ouverture de l’app.
 
         ## Réglages de l'appareil
 

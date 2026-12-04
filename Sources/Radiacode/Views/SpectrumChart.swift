@@ -81,7 +81,7 @@ struct SpectrumChart: View {
                 switch style {
                 case .area:
                     AreaMark(x: .value("Énergie", point.energy), yStart: .value("Base", 0), yEnd: .value("Coups", point.value))
-                        .foregroundStyle(LinearGradient(colors: [trace.opacity(0.35), trace.opacity(0.04)], startPoint: .top, endPoint: .bottom))
+                        .foregroundStyle(trace.opacity(0.16))
                     LineMark(x: .value("Énergie", point.energy), y: .value("Coups", point.value), series: .value("Courbe", "Mesure"))
                         .foregroundStyle(trace)
                         .lineStyle(StrokeStyle(lineWidth: 1.3))
@@ -120,7 +120,7 @@ struct SpectrumChart: View {
                                 .offset(y: -7)
                         }
                         .annotation(position: .top, spacing: 10) {
-                            IdentifiedPeakLabel(peak: marker.peak, color: color)
+                            if marker.isLabelled { IdentifiedPeakLabel(peak: marker.peak, color: color) }
                         }
                 } else {
                     PointMark(x: .value("Énergie", marker.peak.energy), y: .value("Coups", marker.value))
@@ -128,7 +128,7 @@ struct SpectrumChart: View {
                         .symbolSize(40)
                         .foregroundStyle(Color.secondary)
                         .annotation(position: .top, spacing: 3) {
-                            Text("\(Format.number(marker.peak.energy, digits: 0))")
+                            Text(marker.isLabelled ? Format.number(marker.peak.energy, digits: 0) : "")
                                 .font(.system(size: 9).monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }

@@ -113,6 +113,12 @@ public enum SourceScreener {
     static let lowEnergyLimit = 150.0
     /// Size of a backscatter peak, Compton edge feature or escape peak relative to its line, generously.
     static let artefactShare = 0.1
+    /// Next to a line of a detected source, within `flankReach` peak widths, a group smaller than this share
+    /// of that line cannot be told from the line's own flank.
+    static let flankShare = 0.25
+    /// How far that flank reaches, in peak widths: a peak read 1 % off its line (15 keV at 1.5 MeV) leaves
+    /// its residue beyond one width.
+    static let flankReach = 1.25
     static let electronMass = 510.999 // keV
 
     /// Screens `spectrum` (minus `background` scaled to the same duration, when given) against the whole
@@ -129,7 +135,7 @@ public enum SourceScreener {
     ) -> SourceScreening {
         var result = SourceScreening()
         result.threshold = threshold
-        let usableBackground = background.flatMap { $0.counts.count == spectrum.counts.count && $0.duration > 0 ? $0 : nil }
+        let usableBackground = background.flatMap { spectrum.backgroundMismatch(with: $0) == nil ? $0 : nil }
         guard spectrum.duration > 0, let data = FitData(spectrum, subtracting: usableBackground) else { return result }
         if let usableBackground { result.rateExcess = rateExcess(spectrum, background: usableBackground, usable: data.usable) }
 
@@ -190,7 +196,7 @@ public enum SourceScreener {
     /// The total count rate of `spectrum` against `background`, whether or not the background is subtracted
     /// for the analysis. Nil when the two cannot be compared (different channel counts, no duration).
     public static func rateExcess(of spectrum: Spectrum, over background: Spectrum) -> RateExcess? {
-        guard spectrum.duration > 0, background.duration > 0, background.counts.count == spectrum.counts.count,
+        guard spectrum.duration > 0, spectrum.backgroundMismatch(with: background) == nil,
               let data = FitData(spectrum) else { return nil }
         return rateExcess(spectrum, background: background, usable: data.usable)
     }
@@ -253,7 +259,11 @@ public enum SourceScreener {
                 let modelError = SourceScreener.modelUncertainty * fit.windowCounts
                 let sigma = (fit.variance + modelError * modelError).squareRoot()
                 // A group is another source's when that source can put a standard deviation's worth there.
+                // So is a group on the flank of a much stronger line of that source: the device's calibration
+                // drifts by a few keV and its peaks are not exactly the assumed width, which leaves on the
+                // flank a residue the size of a small line (609 keV of Bi-214 read as 570 keV of Bi-207).
                 let isShared = lines.contains { $0.area >= sigma && group.overlaps([$0.energy], widths: 0.5) }
+                    || lines.contains { fit.area < SourceScreener.flankShare * $0.area && group.overlaps([$0.energy], widths: SourceScreener.flankReach) }
                     || artefacts.contains { $0.area >= sigma && group.overlaps([$0.energy], widths: 1) }
                 if isShared {
                     evidence.append(GroupEvidence(lines: group.lines, area: 0, sigma: 0, isShared: true))

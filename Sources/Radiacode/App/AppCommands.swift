@@ -14,6 +14,7 @@ struct AppCommands: Commands {
     @AppStorage(PlotTheme.key) private var theme = PlotTheme.instrument
     @AppStorage("showGrid") private var showGrid = true
     @AppStorage("showInspector") private var showInspector = true
+    @AppStorage(ParticleView.key) private var showParticles = false
     @AppStorage("showHistory") private var showHistory = true
     @AppStorage("showBackground") private var showBackground = true
 
@@ -33,7 +34,7 @@ struct AppCommands: Commands {
             Toggle("Grille", isOn: $showGrid).keyboardShortcut("g")
             Toggle("Marqueurs des pics", isOn: $showPeaks)
             Divider()
-            Toggle("Panneau latéral", isOn: $showInspector).keyboardShortcut("i", modifiers: [.command, .option])
+            Toggle("Panneau latéral", isOn: model.workspace == .measure ? $showParticles : $showInspector).keyboardShortcut("i", modifiers: [.command, .option])
             Toggle("Historique du débit", isOn: $showHistory)
             Toggle("Spectrogramme", isOn: $showSpectrogram)
             Picker("Rendu du spectrogramme", selection: $spectrogramContinuous) {
@@ -49,9 +50,11 @@ struct AppCommands: Commands {
                 Text("Récent").tag(AppModel.SpectrumMode.recent)
             }
             .pickerStyle(.inline)
+            .disabled(model.openedSample != nil)
             Picker("Fenêtre du spectre récent", selection: $model.recentWindow) {
                 ForEach(RecentWindow.choices, id: \.self) { Text(RecentWindow.title($0)).tag($0) }
             }
+            .disabled(model.spectrumMode != .recent)
             Divider()
             Picker("Style", selection: $style) {
                 ForEach(SpectrumStyle.allCases) { Text($0.title).tag($0) }
@@ -68,12 +71,38 @@ struct AppCommands: Commands {
             Button("Exporter en CSV…") { model.exportSpectrum() }
                 .keyboardShortcut("e")
                 .disabled(!model.hasSpectrum)
+            Button("Ouvrir un échantillon…") { model.openSample() }
+                .keyboardShortcut("o")
+            Button("Enregistrer l'échantillon…") { model.saveSample() }
+                .keyboardShortcut("s")
+                .disabled(!model.hasSpectrum)
+            Button("Revenir à la mesure en direct") { model.closeSample() }
+                .disabled(model.openedSample == nil)
+            Button("Exporter en N42 (InterSpec)…") { model.exportSpectrum(as: .n42) }
+                .disabled(!model.hasSpectrum)
+            Button("Exporter en SPE…") { model.exportSpectrum(as: .spe) }
+                .disabled(!model.hasSpectrum)
+            Button("Rapport de mesure…") { model.saveReport() }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .disabled(!model.hasSpectrum)
+            Divider()
+            Button("Nouvel échantillon") { model.startNewSample() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .disabled(!model.hasSpectrum)
+            Button(model.isPaused ? String(localized: "Reprendre la mesure") : String(localized: "Mettre la mesure en pause")) {
+                if model.isPaused { model.resumeMeasurement() } else { model.pauseMeasurement() }
+            }
+            .keyboardShortcut("p")
+            .disabled(!model.hasSpectrum || model.openedSample != nil || model.acquisition != nil)
+            Button("Revenir au spectre complet de l'appareil") { model.showDeviceSpectrum() }
+                .disabled(!model.isOwnSample)
             Button("Réinitialiser le spectre…") { model.pendingAction = .resetSpectrum }
                 .keyboardShortcut("r")
                 .disabled(!model.isConnected)
         }
 
         CommandMenu("Analyse") {
+            Toggle("Inférence spectrale", isOn: $model.referenceInferenceEnabled)
             Picker("Seuil de détection des pics", selection: $model.peakThreshold) {
                 ForEach(PeakThreshold.choices, id: \.self) { Text(PeakThreshold.title($0)).tag($0) }
             }
@@ -93,6 +122,8 @@ struct AppCommands: Commands {
             Divider()
             OpenWindowButton(title: String(localized: "Nucléides dans une fenêtre à part"), id: "nuclides")
                 .keyboardShortcut("d")
+            OpenWindowButton(title: String(localized: "Bibliothèque de raies…"), id: "library")
+                .keyboardShortcut("l")
             Button("Masquer toutes les raies de référence") { model.referenceSources.removeAll() }
                 .disabled(model.referenceSources.isEmpty)
         }
@@ -108,13 +139,13 @@ struct AppCommands: Commands {
                 .keyboardShortcut("b", modifiers: [.command, .option])
                 .disabled(!model.hasSpectrum)
             Button("Mesurer un échantillon…") { model.pendingAction = .measureSample }
-                .disabled(!model.isConnected || model.background == nil)
+                .disabled(!model.isConnected || !model.canUseBackground)
             Divider()
             Toggle("Soustraire le bruit de fond", isOn: $model.subtractBackground)
                 .keyboardShortcut("b", modifiers: [.command, .shift])
-                .disabled(model.background == nil)
+                .disabled(!model.canUseBackground)
             Toggle("Superposer la courbe de fond", isOn: $showBackground)
-                .disabled(model.background == nil || model.subtractBackground)
+                .disabled(!model.canUseBackground || model.subtractBackground)
             Divider()
             Button("Supprimer le bruit de fond…") { model.pendingAction = .clearBackground }
                 .disabled(model.background == nil)
@@ -126,7 +157,7 @@ struct AppCommands: Commands {
             Divider()
             Button("Réinitialiser le spectre…") { model.pendingAction = .resetSpectrum }
                 .disabled(!model.isConnected)
-            Button("Réinitialiser la dose cumulée…") { model.pendingAction = .resetDose }
+            Button("Réinitialiser la dose de l’appareil…", action: model.requestDoseReset)
                 .disabled(!model.isConnected)
             Divider()
             Button("Effacer le spectrogramme") { model.clearSpectrogram() }
@@ -135,6 +166,8 @@ struct AppCommands: Commands {
         CommandGroup(replacing: .help) {
             OpenWindowButton(title: String(localized: "Aide de Radiacode"), id: "help")
                 .keyboardShortcut("?")
+            Link("OpenGammaProject", destination: URL(string: "https://github.com/OpenGammaProject/Gamma-Spectrum-Database")!)
+            Link("Bibliothèque de spectres de Radiacode", destination: URL(string: "https://radiacode.com/spectrum-isotopes-library")!)
         }
     }
 }

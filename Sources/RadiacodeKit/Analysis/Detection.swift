@@ -84,6 +84,20 @@ public struct LineFit: Identifiable, Sendable, Equatable {
     /// Currie's limits for this fit, whose uncertainty barely depends on the signal when it is weak.
     public var decisionThreshold: Double { 1.645 * sigma }
     public var detectionLimit: Double { 2.71 + 3.29 * sigma }
+    /// The fit channel by channel, for drawing it: empty for a fit made elsewhere.
+    public var points: [FitPoint] = []
+}
+
+/// One channel of a line fit: what was measured, what the fit gives, and the continuum under the peaks.
+public struct FitPoint: Sendable, Equatable {
+    public let energy: Double
+    public let value: Double
+    /// Standard deviation expected of `value`.
+    public let sigma: Double
+    public let model: Double
+    public let continuum: Double
+    /// Measured minus fitted, in standard deviations.
+    public var residual: Double { sigma > 0 ? (value - model) / sigma : 0 }
 }
 
 /// Search for one source through all its lines at once.
@@ -155,7 +169,16 @@ extension Detection {
         unit[0] = 1
         // The area is the first parameter; its variance is the first element of the inverse matrix.
         guard let parameters = solve(m, v), let inverseColumn = solve(m, unit), inverseColumn[0] > 0 else { return nil }
-        return LineFit(line: line, area: parameters[0], sigma: inverseColumn[0].squareRoot())
+        let points = channels.map { channel -> FitPoint in
+            let energy = spectrum.energy(ofChannel: channel), keVPerChannel = spectrum.keVPerChannel(at: channel)
+            let continuum = parameters[size - 2] + parameters[size - 1] * (Double(channel) - middle) / halfSpan
+            let peaks = zip(centres, parameters).reduce(0.0) { sum, item in
+                let width = GammaLibrary.fwhm(at: item.0) / 2.355
+                return sum + item.1 * keVPerChannel * exp(-(energy - item.0) * (energy - item.0) / (2 * width * width)) / (width * (2 * Double.pi).squareRoot())
+            }
+            return FitPoint(energy: energy, value: values[channel], sigma: variances[channel].squareRoot(), model: continuum + peaks, continuum: continuum)
+        }
+        return LineFit(line: line, area: parameters[0], sigma: inverseColumn[0].squareRoot(), points: points)
     }
 
     /// Solves the linear system by Gaussian elimination with partial pivoting. Nil when it is singular.
@@ -186,9 +209,9 @@ extension Detection {
     /// stronger one are merged into it: the detector cannot separate them. `peaks` are the peaks already
     /// found in the spectrum: those beside a searched line are fitted along with it.
     public static func search(_ spectrum: Spectrum, subtracting background: Spectrum? = nil, source: GammaSource, peaks: [Peak] = []) -> SourceSearch {
-        let range = max(spectrum.energyRange.lowerBound, PeakFinder.minimumEnergy)...spectrum.energyRange.upperBound
+        let expected = source.expectedLines(in: spectrum.energyRange)
         var kept: [(line: GammaLine, strength: Double)] = []
-        for line in source.lines.filter({ range.contains($0.energy) }).sorted(by: { IsotopeIdentifier.weight($0) > IsotopeIdentifier.weight($1) }) {
+        for line in expected.sorted(by: { IsotopeIdentifier.weight($0) > IsotopeIdentifier.weight($1) }) {
             if let index = kept.firstIndex(where: { abs($0.line.energy - line.energy) < GammaLibrary.fwhm(at: line.energy) / 2 }) {
                 kept[index].strength += IsotopeIdentifier.weight(line)
             } else if kept.count < maximumLines {
@@ -211,7 +234,7 @@ extension Detection {
         }
 
         var share = 0.0
-        if let main = fits.first, let background, background.counts.count == spectrum.counts.count, background.duration > 0 {
+        if let main = fits.first, let background, spectrum.backgroundMismatch(with: background) == nil {
             let fwhm = GammaLibrary.fwhm(at: main.line.energy)
             let channels = spectrum.counts.indices.filter { abs(spectrum.energy(ofChannel: $0) - main.line.energy) <= fwhm }
             let scale = spectrum.duration / background.duration
