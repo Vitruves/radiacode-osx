@@ -1,8 +1,12 @@
 # Radiacode for macOS
 
-USB で接続したガンマ線スペクトロメーター Radiacode RC-103 のための macOS ネイティブアプリです。メイン画面はシンプルで、高度なツールはツールバーとメニューバーからワンクリックで使えます。
+**Radiacode RC-103 のための本格的なガンマ線スペクトロメトリー環境を、Mac ネイティブで。** 検出器を USB でつなぐだけで、線量率とスペクトルをリアルタイムに表示し、同位体を特定し、検出限界にもとづいて特定核種の痕跡を探し、その崩壊系列をたどれます。メイン画面はシンプルで、高度なツールはワンクリックで使えます。
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
+<p align="center"><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-Radiacode%20for%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Radiacode for macOS をダウンロード" height="56"></a></p>
+
+<p align="center"><b><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg">Radiacode.dmg</a></b> · バージョン 2.0.0 · macOS 14 以降 · Apple シリコン / Intel · 6 MB · <a href="https://github.com/Vitruves/radiacode-osx/releases">すべてのリリース</a></p>
+
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
 
 [English](../README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Italiano](README.it.md) · **日本語**
 
@@ -12,50 +16,50 @@ USB で接続したガンマ線スペクトロメーター Radiacode RC-103 の�
 
 アプリの画面表示は英語とフランス語です。そのため、以下ではメニューやボタンを英語名のまま記載しています。
 
-## はじめに
+## インストール
 
-macOS 14 以降と、Xcode または Command Line Tools（Swift 5.10 以上）が必要です。
+1. [Radiacode.dmg](https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg) を**ダウンロード**して開き、Radiacode を「アプリケーション」にドラッグします。
+2. **初回起動。** アプリは署名済みですが Apple の公証を受けていないため、macOS が一度だけ起動をブロックします。アプリを開いて警告を閉じ、「システム設定」›「プライバシーとセキュリティ」で**「このまま開く」**をクリックしてください。ターミナルで `xattr -dr com.apple.quarantine /Applications/Radiacode.app` を実行しても同じです。
+3. 続いて本体を接続します。認識されない場合：
+   - **データ通信対応**の USB ケーブルを使ってください。充電専用の USB-C ケーブルは多く、その場合は本体が検出されません。
+   - 本体とペアリングしたスマートフォンの Bluetooth を切るか、そのアプリを終了してください。読み取り側が二つあると測定値が分け合われ、それぞれ一部しか受け取れません。
+   - 本体を使用しているほかのアプリを終了してください。USB で本体を開けるのは一度に一つだけです。
 
-```
-Scripts/build-app.sh
-open Radiacode.app
-```
-
-続いて本体を接続します。認識されない場合：
-
-- **データ通信対応**の USB ケーブルを使ってください。充電専用の USB-C ケーブルは多く、その場合は本体が検出されません。
-- 本体とペアリングしたスマートフォンの Bluetooth を切るか、そのアプリを終了してください。読み取り側が二つあると測定値が分け合われ、それぞれ一部しか受け取れません。
-- 本体を使用しているほかのアプリを終了してください。USB で本体を開けるのは一度に一つだけです。
-
-## 四つのモード
+## できること
 
 ツールバーで四つのモードを切り替えます（⌘1〜⌘4）。内蔵ヘルプがすべての測定と計算を説明します（⌘?）。
 
 ### Measure（測定）
 
-- 線量率（µSv/h、µR/h）、計数率（cps、cpm）、セッション中の検出器位置での積算線量（µSv）をリアルタイム表示。
+- 線量率（µSv/h、µR/h）、計数率（cps、cpm）、セッション中の検出器位置での線量を、平均値・最大値とともにリアルタイム表示。
 - keV 単位のガンマ線スペクトル。積算または直近数秒、線形・平方根・対数スケール。
-- 認識した線源をわかりやすい名前で表示し、「可能性が低い」から「可能性が非常に高い」まで段階づけ。
+- 認識した線源を平易な言葉で示し、「可能性が低い」から「可能性が非常に高い」まで段階づけ。
+- 試料の測定：本体を消去せずにゼロから開始、一時停止、時間指定、保存と再読み込み、テキスト形式のレポート。
+- 認識した線源の崩壊系列から α 線・β 線の放出を推定し、放射能の概算値を表示。
 
 ### Analysis（解析）
 
-- ピーク探索、47 種の線源ライブラリによる核種同定、各核種の寄与割合。
+- ピーク探索と、47 線源のライブラリに対する同位体同定。期待強度と測定強度を線ごとに表示。
+- 各核種の寄与率、除外した候補とその理由、強い線に伴うアーティファクトの明示。
 - バックグラウンドの重ね表示または差し引き。各ピークが試料由来かバックグラウンド由来かを表示。
-- SNIP 連続成分、平滑化、ズーム、参照線、スペクトログラム（点またはヒートマップ）、線量率の履歴、CSV 書き出し。
-- 同定した線によるエネルギー校正の補正（セッション中のみ）。
+- スペクトログラム（点またはヒートマップ）、線量率の履歴、連続成分、平滑化、ピークの先鋭化、ズーム、参照線。
+- 自分で記録した参照線源によるスペクトルの成分分解。
+- CSV、N42.42、IAEA SPE 形式での書き出し。
 
 ![Analysis モード：スペクトル、スペクトログラム、履歴、同定パネル](screenshots/analysis.png)
 
 ### Detection（検出）
 
-- 微量でも一つの核種を狙って探索。各線を検出器のピーク形状でフィットして結合し、Currie の判定限界と検出限界で判定します。
-- 強い線源は数十秒で素早く認識。
+- 痕跡量でも一つの核種を狙って探索：すべての線を検出器のピーク形状でフィットし、複数の線を一つの判定にまとめます。
+- Currie の判定しきい値と検出限界、ISO 11929 の最良推定値・95 % 区間・上限値。
+- ノイズのうちバックグラウンドが占める割合と、信号がしきい値を超えるまでの残り時間。
+- 強い線源は数十秒で高速に認識。
 
 ![Detection モード：ウラン 235 のフィットした線と Currie 限界](screenshots/detection.png)
 
 ### Nuclides（核種）
 
-- 半減期とガンマ線を含む壊変系列。スペクトルで確認された核種と、そこから推定された核種を表示。
+- 半減期とガンマ線を伴う崩壊系列。スペクトルで確認されたメンバーと、そこから推定されるメンバー。
 - Bateman 方程式による放射能の時間変化と、放射能計算機。
 - 周期表から核種を選択。
 
@@ -64,8 +68,29 @@ open Radiacode.app
 ### 本体とアプリ
 
 - 本体の識別情報、バッテリー、温度、校正、イベントログ。
-- 音、振動、画面、単位、警報しきい値を Mac から設定。スペクトルと線量のリセットは、いずれも確認のうえ実行。
-- 英語とフランス語、ライト／ダーク外観、四つのスペクトルテーマ。
+- 音、振動、画面、単位、アラームしきい値を Mac から設定。スペクトルと線量のリセットは、いずれも確認を経て実行。
+- 英語とフランス語、ライトとダークの外観、四つのスペクトルテーマ。
+
+## 内部のしくみ：アルゴリズム
+
+解析はすべて、画面を持たないライブラリ `RadiacodeKit` にあり、118 件のテストで検証しています。
+
+| 処理 | 手法 |
+| --- | --- |
+| **ピーク探索** | 局所的な線形連続成分に対する有意度プロファイル、しきい値 5・4・3 σ、反復重心計算。 |
+| **同位体同定** | ピークをライブラリの線に貪欲法で割り当て（割り当て済みピークを管理）。複数の線を持つ線源は二つの別々のピークに現れることが必要。信頼度は四段階。 |
+| **線源スクリーニング** | 各線源のすべての線をテンプレートとして、ポアソン分散による重み付き最小二乗でフィット。検出器が分離できない線は一つのグループとしてフィット。 |
+| **痕跡の検出** | 局所的な線形連続成分上のガウスフィット、隣接ピークの同時フィット、重み付き Stouffer 法による線の統合。 |
+| **検出限界** | Currie の L<sub>C</sub> と L<sub>D</sub>、負にならない量に対する ISO 11929 の特性限界。 |
+| **バックグラウンド** | 有意なすべてのエネルギー帯が指定精度に達すると計数を自動停止。各線を両方のスペクトルでフィットし、3 σ で比較。 |
+| **連続成分** | SNIP（統計に応じた非線形反復ピーククリッピング）。 |
+| **ピークの先鋭化** | 検出器のガウス応答による Richardson-Lucy 逆畳み込み（表示のみ）。 |
+| **エネルギー校正** | 同定した線で補正し、20 秒ごとに確認。表示にのみ適用し、本体には書き込みません。 |
+| **分解能** | 孤立した線で χ² スキャンによりピーク幅を測定し、既定値（662 keV で 8.4 %）と比較。 |
+| **形状照合** | 幅が √E に比例する 48 のエネルギー帯で、実測の参照スペクトル（SÚRO の RC-101 測定、Open Gamma Project の 36 スペクトル、自分の参照）に対する尤度比。 |
+| **成分分解** | 参照スペクトルとバックグラウンドに対する非負最小二乗法（Lawson-Hanson）。 |
+| **アーティファクトと手がかり** | 強い線の後方散乱、コンプトン端、エスケープピーク。随伴 X 線。X 線ピークのずれによるウランの手がかり。 |
+| **崩壊** | 系列に沿った Bateman 方程式。平衡にある系列での一崩壊あたりの α・β。 |
 
 ## 試料を測る：バックグラウンドを取り除く
 
@@ -99,12 +124,12 @@ open Radiacode.app
 ## 制限事項
 
 - 同定は線の比較であり、専門家の鑑定ではありません。健康や安全に関する判断をこれに基づいて行わないでください。
-- アプリはベクレル単位の放射能を計算しません。それには検出器の絶対効率が必要です。
+- ベクレル単位の放射能は桁の目安にすぎません。製造元のデータではなく推定した効率曲線にもとづいており、放射能が既知の線源での確認も行っていません。
 - RC-103 で開発・テストしています。本体の設定は参照ライブラリのコマンドで書き込まれ、すべてがあらゆるファームウェアで試されたわけではありません。アプリが校正やファームウェアを書き換えることはありません。
 
 ## 開発
 
-`swift run Radiacode` でアプリを起動し（ソース文字列の言語であるフランス語で表示）、`swift test` でテストを実行します。
+ビルドには Xcode（Swift 5.10 以降）が必要です。`Scripts/build-app.sh` は Apple シリコンと Intel の両方に対応した `Radiacode.app` をビルドし、`Scripts/make-dmg.sh` はそれを `Radiacode.dmg` にまとめ、`./bump_version.sh major|minor|patch|X.Y.Z` はアプリと README のバージョンを更新します。`swift run Radiacode` でアプリを起動し（ソース文字列の言語であるフランス語で表示）、`swift test` でテストを実行します。
 
 - `Sources/RadiacodeKit`：USB 通信、本体プロトコル、解析（インターフェースなし）。
 - `Sources/Radiacode`：SwiftUI アプリ。
@@ -114,3 +139,5 @@ open Radiacode.app
 ## クレジット
 
 USB プロトコルは、Maxim Andreev による Python ライブラリ [radiacode](https://github.com/cdump/radiacode)（MIT ライセンス）から移植したものです（[`LICENSES/radiacode-MIT.txt`](../LICENSES/radiacode-MIT.txt) を参照）。
+
+参照スペクトル：Jan Helebrant 氏（SÚRO、チェコ国立放射線防護研究所、プラハ）による RC-101 の測定、[CC BY-SA 4.0](https://github.com/juhele/opengeodata/tree/master/amateur_spectrometry/_SURO_data)。Open Gamma Project の [Gamma Spectrum Database](https://github.com/OpenGammaProject/Gamma-Spectrum-Database)、GPLv3（ライセンスと元のファイルはアプリに同梱）。

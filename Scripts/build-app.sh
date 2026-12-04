@@ -1,14 +1,14 @@
 #!/bin/bash
-# Builds Radiacode.app (release, signed ad hoc) at the root of the package.
+# Builds Radiacode.app (release, Apple Silicon and Intel, signed ad hoc) at the root of the package.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --product Radiacode
+swift build -c release --arch arm64 --arch x86_64 --product Radiacode
 
 APP=Radiacode.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/release/Radiacode "$APP/Contents/MacOS/Radiacode"
+cp .build/apple/Products/Release/Radiacode "$APP/Contents/MacOS/Radiacode"
 cp -R Sources/RadiacodeKit/Resources/OpenGamma "$APP/Contents/Resources/"
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -28,8 +28,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>CFBundleExecutable</key><string>Radiacode</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>2.0.0</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key><true/>

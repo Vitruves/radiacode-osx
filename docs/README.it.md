@@ -1,8 +1,12 @@
 # Radiacode per macOS
 
-Un'app nativa per macOS per lo spettrometro gamma Radiacode RC-103, collegato via USB. Semplice nella schermata principale, con gli strumenti avanzati a un clic nella barra degli strumenti e nella barra dei menu.
+**Un banco completo di spettrometria gamma per il Radiacode RC-103, nativo su Mac.** Collega il rivelatore via USB e leggi in diretta rateo di dose e spettro, dai un nome agli isotopi, cerca la traccia di un nuclide con veri limiti di rivelazione e segui la sua catena di decadimento. Semplice nella schermata principale, con gli strumenti avanzati a un clic.
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 1.0.0](https://img.shields.io/badge/version-1.0.0-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
+<p align="center"><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg"><img src="https://img.shields.io/badge/Scarica-Radiacode%20per%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Scarica Radiacode per macOS" height="56"></a></p>
+
+<p align="center"><b><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg">Radiacode.dmg</a></b> · versione 2.0.0 · macOS 14 o successivo · Apple Silicon e Intel · 6 MB · <a href="https://github.com/Vitruves/radiacode-osx/releases">tutte le versioni</a></p>
+
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
 
 [English](../README.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **Italiano** · [日本語](README.ja.md)
 
@@ -12,60 +16,81 @@ Un'app nativa per macOS per lo spettrometro gamma Radiacode RC-103, collegato vi
 
 L'interfaccia dell'app è in inglese e in francese; per questo menu e pulsanti sono citati qui con i loro nomi inglesi.
 
-## Per iniziare
+## Installazione
 
-Richiede macOS 14 o successivo e Xcode o i Command Line Tools (Swift 5.10+).
+1. **Scarica** [Radiacode.dmg](https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg), aprilo e trascina Radiacode in Applicazioni.
+2. **Primo avvio.** L'app è firmata ma non autenticata da Apple, quindi macOS la blocca una volta. Aprila, chiudi l'avviso, poi vai in Impostazioni di Sistema › Privacy e sicurezza e fai clic su **Apri comunque**. Nel Terminale, `xattr -dr com.apple.quarantine /Applications/Radiacode.app` fa lo stesso.
+3. Poi collega il dispositivo. Se non viene trovato:
+   - Usa un cavo USB **dati**. Molti cavi USB-C servono solo alla ricarica, e il dispositivo allora non viene mai rilevato.
+   - Disattiva il Bluetooth sul telefono abbinato al dispositivo, o chiudi la sua app: due lettori si dividono le misure e ciascuno ne riceve solo una parte.
+   - Chiudi ogni altra applicazione che usa il dispositivo: solo una alla volta può aprirlo via USB.
 
-```
-Scripts/build-app.sh
-open Radiacode.app
-```
+## Che cosa fa
 
-Poi collega il dispositivo. Se non viene trovato:
-
-- Usa un cavo USB **dati**. Molti cavi USB-C servono solo alla ricarica, e il dispositivo allora non viene mai rilevato.
-- Disattiva il Bluetooth sul telefono abbinato al dispositivo, o chiudi la sua app: due lettori si dividono le misure e ciascuno ne riceve solo una parte.
-- Chiudi ogni altra applicazione che usa il dispositivo: solo una alla volta può aprirlo via USB.
-
-## Le quattro modalità
-
-La barra degli strumenti passa tra quattro modalità (da ⌘1 a ⌘4). L'aiuto integrato spiega ogni misura e ogni calcolo (⌘?).
+La barra degli strumenti passa fra quattro modalità (da ⌘1 a ⌘4). L'aiuto integrato spiega ogni misura e ogni calcolo (⌘?).
 
 ### Measure (Misura)
 
-- Rateo di dose (µSv/h, µR/h), rateo di conteggio (cps, cpm) e dose al rivelatore durante la sessione (µSv), in tempo reale.
+- Rateo di dose (µSv/h, µR/h), rateo di conteggio (cps, cpm) e dose al rivelatore durante la sessione, con media e massimo.
 - Spettro gamma in keV, accumulato o sugli ultimi secondi, in scala lineare, a radice quadrata o logaritmica.
-- Sorgenti riconosciute indicate in chiaro, classificate da improbabile a molto probabile.
+- Sorgenti riconosciute nominate in parole semplici, classificate da improbabile a molto probabile.
+- Campioni: ripartire da zero senza cancellare il dispositivo, pausa, durata fissa, salvataggio e riapertura, rapporto in testo semplice.
+- Emissione α e β dedotta dalla catena di decadimento della sorgente riconosciuta, con un'attività stimata.
 
 ### Analysis (Analisi)
 
-- Ricerca dei picchi, identificazione degli isotopi su una libreria di 47 sorgenti e quota di ciascun nuclide.
-- Fondo sovrapposto o sottratto; ogni picco indica se proviene dal campione o dal fondo.
-- Continuo SNIP, smoothing, zoom, righe di riferimento, spettrogramma (punti o mappa di calore), cronologia del rateo di dose, esportazione CSV.
-- Calibrazione in energia corretta sulle righe identificate, solo per la sessione.
+- Ricerca dei picchi e identificazione degli isotopi su una libreria di 47 sorgenti, con intensità attesa e misurata riga per riga.
+- Quota di ogni nuclide, candidati scartati elencati con il motivo, artefatti di una riga forte nominati come tali.
+- Fondo sovrapposto o sottratto; ogni picco indica se viene dal campione o dal fondo.
+- Spettrogramma (punti o mappa di calore), storico del rateo di dose, continuo, lisciatura, affinamento dei picchi, zoom, righe di riferimento.
+- Scomposizione dello spettro sulle tue sorgenti di riferimento.
+- Esportazione in CSV, N42.42 e SPE dell'AIEA.
 
 ![Modalità Analysis: spettro, spettrogramma, cronologia e pannello di identificazione](screenshots/analysis.png)
 
 ### Detection (Rivelazione)
 
-- Ricerca mirata di un nuclide, anche in tracce: ogni riga è interpolata con la forma di picco del rivelatore, le righe sono combinate e il verdetto è dato con la soglia di decisione e il limite di rivelazione di Currie.
-- Riconoscimento rapido di una sorgente intensa in poche decine di secondi.
+- Ricerca mirata di un nuclide, anche in traccia: ogni riga adattata con la forma di picco del rivelatore, righe combinate in un unico verdetto.
+- Soglia di decisione e limite di rivelazione di Currie, migliore stima, intervallo al 95 % e limite superiore ISO 11929.
+- Quota del rumore dovuta al fondo, e tempo che manca perché il segnale superi la soglia.
+- Riconoscimento rapido di una sorgente forte in poche decine di secondi.
 
 ![Modalità Detection: righe interpolate e limiti di Currie per l'uranio-235](screenshots/detection.png)
 
 ### Nuclides (Nuclidi)
 
-- Catene di decadimento con tempi di dimezzamento e righe gamma, membri visti nello spettro e membri dedotti da essi.
-- Attività nel tempo dalle equazioni di Bateman e un calcolatore di attività.
+- Catene di decadimento con tempi di dimezzamento e righe gamma, membri visti nello spettro e membri dedotti.
+- Attività nel tempo dalle equazioni di Bateman, e un calcolatore di attività.
 - Nuclide scelto da una tavola periodica.
 
 ![Modalità Nuclides: la catena di decadimento del radon-222, con i membri visti nello spettro](screenshots/nuclides.png)
 
 ### Dispositivo e app
 
-- Identità, batteria, temperatura, calibrazione e registro eventi del dispositivo.
+- Identità, batteria, temperatura, calibrazione e registro degli eventi del dispositivo.
 - Suono, vibrazione, schermo, unità e soglie di allarme impostati dal Mac; azzeramento dello spettro e della dose, ciascuno con conferma.
-- Inglese e francese, aspetto chiaro e scuro, quattro temi per lo spettro.
+- Inglese e francese, aspetto chiaro e scuro, quattro temi dello spettro.
+
+## Sotto il cofano: gli algoritmi
+
+Tutta l'analisi è in `RadiacodeKit`, una libreria senza interfaccia, coperta da 118 test.
+
+| Compito | Metodo |
+| --- | --- |
+| **Ricerca dei picchi** | Profilo di significatività su un continuo locale lineare, soglia a 5, 4 o 3 σ, centroide iterativo. |
+| **Identificazione degli isotopi** | Abbinamento greedy dei picchi alle righe della libreria, con picchi rivendicati; una sorgente a più righe deve comparire in due picchi distinti; quattro livelli di confidenza. |
+| **Screening delle sorgenti** | Tutte le righe di ogni sorgente adattate come sagoma ai minimi quadrati pesati con varianze di Poisson; le righe che il rivelatore non separa sono adattate come un solo gruppo. |
+| **Rivelazione di tracce** | Adattamenti gaussiani su un continuo locale lineare, picchi vicini adattati insieme, combinazione di Stouffer pesata delle righe. |
+| **Limiti di rivelazione** | L<sub>C</sub> e L<sub>D</sub> di Currie; limiti caratteristici ISO 11929 per una grandezza che non può essere negativa. |
+| **Fondo** | Il conteggio si ferma da solo quando ogni banda di energia significativa raggiunge la precisione scelta; ogni riga adattata nei due spettri e confrontata a 3 σ. |
+| **Continuo** | SNIP (taglio iterativo non lineare dei picchi, sensibile alla statistica). |
+| **Affinamento dei picchi** | Deconvoluzione di Richardson-Lucy con la risposta gaussiana del rivelatore, solo per la visualizzazione. |
+| **Calibrazione in energia** | Affinata sulle righe identificate e controllata ogni 20 s; applicata alla visualizzazione, mai scritta nel dispositivo. |
+| **Risoluzione** | Larghezza di picco misurata sulle righe isolate con una scansione del χ², rispetto all'8,4 % a 662 keV predefinito. |
+| **Riconoscimento della forma** | Rapporto di verosimiglianza su 48 bande di energia di larghezza ∝ √E rispetto a spettri di riferimento misurati: misure RC-101 del SÚRO, 36 spettri dell'Open Gamma Project e i tuoi. |
+| **Scomposizione** | Minimi quadrati non negativi (Lawson-Hanson) sui tuoi spettri di riferimento e sul fondo. |
+| **Artefatti e indizi** | Retrodiffusione, spalla Compton e picchi di fuga di una riga forte; raggi X di accompagnamento; indizio di uranio dallo spostamento del picco X. |
+| **Decadimento** | Equazioni di Bateman lungo la catena; α e β per decadimento per una catena in equilibrio. |
 
 ## Misurare un campione: togliere il fondo
 
@@ -99,12 +124,12 @@ Misura il fondo nello stesso luogo e nella stessa posizione del campione, poco p
 ## Limiti
 
 - L'identificazione confronta righe; non è una perizia. Nessuna decisione di salute o di sicurezza deve basarsi su di essa.
-- L'app non calcola attività in becquerel: servirebbe l'efficienza assoluta del rivelatore.
+- Le attività in becquerel sono solo ordini di grandezza: si basano su una curva di efficienza stimata, non su dati del produttore, e non sono state confrontate con una sorgente di attività nota.
 - Sviluppata e provata su un RC-103. Le impostazioni del dispositivo sono scritte con i comandi della libreria di riferimento e non sono state tutte provate su ogni firmware. L'app non scrive mai la calibrazione né il firmware.
 
 ## Sviluppo
 
-`swift run Radiacode` avvia l'app (in francese, la lingua delle stringhe del codice sorgente); `swift test` esegue i test.
+Per compilare serve Xcode (Swift 5.10+). `Scripts/build-app.sh` costruisce `Radiacode.app` per Apple Silicon e Intel, `Scripts/make-dmg.sh` la impacchetta in `Radiacode.dmg`, e `./bump_version.sh major|minor|patch|X.Y.Z` aggiorna la versione nell'app e nei README. `swift run Radiacode` avvia l'app (in francese, la lingua delle stringhe del codice sorgente); `swift test` esegue i test.
 
 - `Sources/RadiacodeKit`: trasporto USB, protocollo del dispositivo e analisi, senza interfaccia.
 - `Sources/Radiacode`: l'app SwiftUI.
@@ -114,3 +139,5 @@ Misura il fondo nello stesso luogo e nella stessa posizione del campione, poco p
 ## Riconoscimenti
 
 Il protocollo USB è stato portato dalla libreria Python [radiacode](https://github.com/cdump/radiacode) di Maxim Andreev, sotto licenza MIT (vedi [`LICENSES/radiacode-MIT.txt`](../LICENSES/radiacode-MIT.txt)).
+
+Spettri di riferimento: misure RC-101 di Jan Helebrant, SÚRO (Istituto nazionale di radioprotezione, Praga), [CC BY-SA 4.0](https://github.com/juhele/opengeodata/tree/master/amateur_spectrometry/_SURO_data); [Gamma Spectrum Database](https://github.com/OpenGammaProject/Gamma-Spectrum-Database) dell'Open Gamma Project, GPLv3 (licenza e file originali sono dentro l'app).
