@@ -4,9 +4,9 @@
 
 <p align="center"><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg"><img src="https://img.shields.io/badge/Download-Radiacode%20for%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Download Radiacode for macOS" height="56"></a></p>
 
-<p align="center"><b><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg">Radiacode.dmg</a></b> · version 2.0.0 · macOS 14 or later · Apple Silicon and Intel · 6 MB · <a href="https://github.com/Vitruves/radiacode-osx/releases">all releases</a></p>
+<p align="center"><b><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg">Radiacode.dmg</a></b> · version 2.1.0 · macOS 14 or later · Apple Silicon and Intel · 6 MB · <a href="https://github.com/Vitruves/radiacode-osx/releases">all releases</a></p>
 
-![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 2.0.0](https://img.shields.io/badge/version-2.0.0-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 2.1.0](https://img.shields.io/badge/version-2.1.0-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
 
 **English** · [Français](docs/README.fr.md) · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Italiano](docs/README.it.md) · [日本語](docs/README.ja.md)
 
