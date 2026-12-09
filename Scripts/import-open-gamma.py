@@ -40,5 +40,5 @@ shutil.copyfile(args.checkout / "LICENSE", out / "COPYING.txt")
 (out / "SOURCE.txt").write_text(
     f"Open Gamma Project, Gamma Spectrum Database. GPLv3. See COPYING.txt.\n"
     f"https://github.com/OpenGammaProject/Gamma-Spectrum-Database/tree/{revision}\n"
-    "RadioCount adaptation: signed counts from the published Plotly traces grouped into 2 keV intervals. "
+    "Radiactive adaptation: signed counts from the published Plotly traces grouped into 2 keV intervals. "
     "Original exports and measurement notes are in originals.zip.\n")

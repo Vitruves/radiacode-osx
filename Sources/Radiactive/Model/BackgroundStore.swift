@@ -24,10 +24,23 @@ enum BackgroundStore {
     }
 
     private static func fileURL() throws -> URL {
-        let folder = try FileManager.default
+        try AppSupport.file(named: "background.json")
+    }
+}
+
+/// Application Support folder for Radiactive, migrating once from the old Radiacode folder if present.
+enum AppSupport {
+    static func file(named name: String) throws -> URL {
+        let base = try FileManager.default
             .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appending(path: "Radiacode", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: "background.json")
+        let folder = base.appending(path: "Radiactive", directoryHint: .isDirectory)
+        if !FileManager.default.fileExists(atPath: folder.path) {
+            let legacy = base.appending(path: "Radiacode", directoryHint: .isDirectory)
+            if FileManager.default.fileExists(atPath: legacy.path) {
+                try? FileManager.default.copyItem(at: legacy, to: folder)
+            }
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        return folder.appending(path: name)
     }
 }

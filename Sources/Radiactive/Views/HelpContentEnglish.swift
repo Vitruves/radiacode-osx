@@ -20,7 +20,7 @@ extension HelpTopic {
 
         ## Settings
 
-        Radiacode › Settings (⌘,) gathers the lasting choices: the language (English or French), the app's appearance (system, light or dark), the spectrum theme (black and amber, slate, paper, or the app's own), the default plot and spectrogram, the peak threshold and the duration offered for the background. They are the same settings as in the window and the menu bar: changing one changes the other.
+        Radiactive › Settings (⌘,) gathers the lasting choices: the language (English or French), the app's appearance (system, light or dark), the spectrum theme (black and amber, slate, paper, or the app's own), the default plot and spectrogram, the peak threshold and the duration offered for the background. They are the same settings as in the window and the menu bar: changing one changes the other.
         """),
         HelpTopic(id: "workflow", group: .start, title: "Measuring a sample", symbol: "list.number", text: """
         To find out what an object contains, compare it with what the detector sees without it.

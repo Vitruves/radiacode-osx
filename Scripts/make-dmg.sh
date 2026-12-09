@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds Radiacode.app and packs it into Radiacode.dmg, with a shortcut to /Applications.
+# Builds Radiactive.app and packs it into Radiactive.dmg, with a shortcut to /Applications.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -7,9 +7,9 @@ Scripts/build-app.sh
 
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
-cp -R Radiacode.app "$STAGE/"
+cp -R Radiactive.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 
-rm -f Radiacode.dmg
-hdiutil create -volname Radiacode -srcfolder "$STAGE" -format UDZO -ov Radiacode.dmg
-echo "Built $(pwd)/Radiacode.dmg"
+rm -f Radiactive.dmg
+hdiutil create -volname Radiactive -srcfolder "$STAGE" -format UDZO -ov Radiactive.dmg
+echo "Built $(pwd)/Radiactive.dmg"

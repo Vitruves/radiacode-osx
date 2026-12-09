@@ -30,11 +30,7 @@ enum ReferenceStore {
     }
 
     private static func fileURL() throws -> URL {
-        let folder = try FileManager.default
-            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appending(path: "Radiacode", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appending(path: "references.json")
+        try AppSupport.file(named: "references.json")
     }
 }
 

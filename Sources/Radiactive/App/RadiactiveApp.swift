@@ -6,16 +6,16 @@ enum Main {
     static func main() {
         AppLanguage.apply()
         PlotTheme.migrate()
-        RadiacodeApp.main()
+        RadiactiveApp.main()
     }
 }
 
-struct RadiacodeApp: App {
+struct RadiactiveApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
         // A single Window (not a WindowGroup): closing it quits the app and releases the device.
-        Window("Radiacode", id: "main") {
+        Window("Radiactive", id: "main") {
             ContentView(model: model)
                 .frame(minWidth: 1180, minHeight: 760)
                 .task { model.start() }
@@ -36,7 +36,7 @@ struct RadiacodeApp: App {
         }
         .defaultSize(width: 440, height: 720)
 
-        Window("Aide de Radiacode", id: "help") {
+        Window("Aide de Radiactive", id: "help") {
             HelpView()
                 .frame(minWidth: 760, minHeight: 520)
         }

@@ -1,10 +1,10 @@
-# Radiacode para macOS
+# Radiactive para macOS
 
 **Un banco completo de espectrometría gamma para el Radiacode RC-103, nativo en el Mac.** Conecta el detector por USB y lee en directo la tasa de dosis y el espectro, pon nombre a los isótopos, busca la traza de un nucleido con verdaderos límites de detección y sigue su cadena de desintegración. Sencilla en la pantalla principal, con las herramientas avanzadas a un clic.
 
-<p align="center"><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg"><img src="https://img.shields.io/badge/Descargar-Radiacode%20para%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Descargar Radiacode para macOS" height="56"></a></p>
+<p align="center"><a href="https://github.com/Vitruves/radiactive-osx/releases/latest/download/Radiactive.dmg"><img src="https://img.shields.io/badge/Descargar-Radiactive%20para%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Descargar Radiactive para macOS" height="56"></a></p>
 
-<p align="center"><b><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg">Radiacode.dmg</a></b> · versión 2.1.1 · macOS 14 o posterior · Apple Silicon e Intel · 6 MB · <a href="https://github.com/Vitruves/radiacode-osx/releases">todas las versiones</a></p>
+<p align="center"><b><a href="https://github.com/Vitruves/radiactive-osx/releases/latest/download/Radiactive.dmg">Radiactive.dmg</a></b> · versión 2.1.1 · macOS 14 o posterior · Apple Silicon e Intel · 6 MB · <a href="https://github.com/Vitruves/radiactive-osx/releases">todas las versiones</a></p>
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 2.1.1](https://img.shields.io/badge/version-2.1.1-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
 
@@ -18,8 +18,8 @@ La interfaz de la app está en inglés y en francés; por eso los menús y boton
 
 ## Instalación
 
-1. **Descarga** [Radiacode.dmg](https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg), ábrelo y arrastra Radiacode a Aplicaciones.
-2. **Primer arranque.** La app está firmada pero no certificada por Apple, así que macOS la bloquea una vez. Ábrela, cierra el aviso y ve a Ajustes del Sistema › Privacidad y seguridad para pulsar **Abrir igualmente**. En Terminal, `xattr -dr com.apple.quarantine /Applications/Radiacode.app` hace lo mismo.
+1. **Descarga** [Radiactive.dmg](https://github.com/Vitruves/radiactive-osx/releases/latest/download/Radiactive.dmg), ábrelo y arrastra Radiactive a Aplicaciones.
+2. **Primer arranque.** La app está firmada pero no certificada por Apple, así que macOS la bloquea una vez. Ábrela, cierra el aviso y ve a Ajustes del Sistema › Privacidad y seguridad para pulsar **Abrir igualmente**. En Terminal, `xattr -dr com.apple.quarantine /Applications/Radiactive.app` hace lo mismo.
 3. Después, conecta el aparato. Si no se detecta:
    - Usa un cable USB **de datos**. Muchos cables USB-C solo cargan, y entonces el aparato nunca se detecta.
    - Apaga el Bluetooth del teléfono emparejado con el aparato, o cierra su app: dos lectores se reparten las medidas y cada uno recibe solo una parte.
@@ -129,10 +129,10 @@ Mide el fondo en el mismo lugar y en la misma posición que la muestra, poco ant
 
 ## Desarrollo
 
-Para compilar hace falta Xcode (Swift 5.10+). `Scripts/build-app.sh` construye `Radiacode.app` para Apple Silicon e Intel, `Scripts/make-dmg.sh` la empaqueta en `Radiacode.dmg`, y `./bump_version.sh major|minor|patch|X.Y.Z` actualiza la versión en la app y en los README. `swift run Radiacode` inicia la app (en francés, el idioma de las cadenas del código fuente); `swift test` ejecuta las pruebas.
+Para compilar hace falta Xcode (Swift 5.10+). `Scripts/build-app.sh` construye `Radiactive.app` para Apple Silicon e Intel, `Scripts/make-dmg.sh` la empaqueta en `Radiactive.dmg`, y `./bump_version.sh major|minor|patch|X.Y.Z` actualiza la versión en la app y en los README. `swift run Radiactive` inicia la app (en francés, el idioma de las cadenas del código fuente); `swift test` ejecuta las pruebas.
 
 - `Sources/RadiacodeKit`: transporte USB, protocolo del aparato y análisis, sin interfaz.
-- `Sources/Radiacode`: la app SwiftUI.
+- `Sources/Radiactive`: la app SwiftUI.
 - `Tests/RadiacodeKitTests`: pruebas de la biblioteca.
 - `Resources`: icono y traducciones.
 

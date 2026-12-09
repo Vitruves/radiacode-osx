@@ -20,7 +20,7 @@ final class DevicePoller {
         case disconnected
     }
 
-    private let queue = DispatchQueue(label: "Radiacode.usb")
+    private let queue = DispatchQueue(label: "Radiactive.usb")
     private var timer: DispatchSourceTimer?
     private var onEvent: (@MainActor (Event) -> Void)?
     private var onDetail: (@MainActor (Detail) -> Void)? // only touched on `queue`

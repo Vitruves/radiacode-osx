@@ -1,4 +1,4 @@
-@testable import Radiacode
+@testable import Radiactive
 @testable import RadiacodeKit
 import XCTest
 

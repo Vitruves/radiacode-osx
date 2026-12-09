@@ -34,7 +34,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 }
 
-/// Radiacode › Settings (⌘,): the durable choices, by theme. Every control here writes the same preference as
+/// Radiactive › Settings (⌘,): the durable choices, by theme. Every control here writes the same preference as
 /// its counterpart in the window or the menu bar, so the two always agree.
 struct SettingsView: View {
     @Bindable var model: AppModel

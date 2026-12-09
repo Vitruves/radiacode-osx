@@ -97,7 +97,7 @@ struct HelpTopic: Identifiable {
 
         ## Les réglages
 
-        Radiacode › Réglages (⌘,) rassemble les choix durables : la langue (anglais ou français), l'apparence de l'app (système, clair ou sombre), le thème du spectre (noir et ambre, ardoise, papier, ou celui de l'app), le tracé et le spectrogramme par défaut, le seuil des pics et la durée proposée pour le bruit de fond. Ce sont les mêmes réglages que dans la fenêtre et la barre des menus : changer l'un change l'autre.
+        Radiactive › Réglages (⌘,) rassemble les choix durables : la langue (anglais ou français), l'apparence de l'app (système, clair ou sombre), le thème du spectre (noir et ambre, ardoise, papier, ou celui de l'app), le tracé et le spectrogramme par défaut, le seuil des pics et la durée proposée pour le bruit de fond. Ce sont les mêmes réglages que dans la fenêtre et la barre des menus : changer l'un change l'autre.
         """),
         HelpTopic(id: "workflow", group: .start, title: "Mesurer un échantillon", symbol: "list.number", text: """
         Pour savoir ce que contient un objet, comparez-le à ce que le détecteur voit sans lui.

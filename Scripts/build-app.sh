@@ -1,14 +1,15 @@
 #!/bin/bash
-# Builds Radiacode.app (release, Apple Silicon and Intel, signed ad hoc) at the root of the package.
+# Builds Radiactive.app (release, Apple Silicon and Intel, signed ad hoc) at the root of the package.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-swift build -c release --arch arm64 --arch x86_64 --product Radiacode
+swift build -c release --arch arm64 --arch x86_64 --product Radiactive
+BIN_DIR=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
 
-APP=Radiacode.app
+APP=Radiactive.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp .build/apple/Products/Release/Radiacode "$APP/Contents/MacOS/Radiacode"
+cp "$BIN_DIR/Radiactive" "$APP/Contents/MacOS/Radiactive"
 cp -R Sources/RadiacodeKit/Resources/OpenGamma "$APP/Contents/Resources/"
 if [ -f Resources/AppIcon.icns ]; then
     cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -20,12 +21,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Radiacode</string>
-    <key>CFBundleDisplayName</key><string>Radiacode</string>
-    <key>CFBundleIdentifier</key><string>local.radiacode-osx</string>
+    <key>CFBundleName</key><string>Radiactive</string>
+    <key>CFBundleDisplayName</key><string>Radiactive</string>
+    <key>CFBundleIdentifier</key><string>local.radiactive-osx</string>
     <key>CFBundleDevelopmentRegion</key><string>fr</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>fr</string></array>
-    <key>CFBundleExecutable</key><string>Radiacode</string>
+    <key>CFBundleExecutable</key><string>Radiactive</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>2.1.1</string>

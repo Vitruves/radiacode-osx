@@ -1,10 +1,10 @@
-# Radiacode for macOS
+# Radiactive for macOS
 
 **Radiacode RC-103 のための本格的なガンマ線スペクトロメトリー環境を、Mac ネイティブで。** 検出器を USB でつなぐだけで、線量率とスペクトルをリアルタイムに表示し、同位体を特定し、検出限界にもとづいて特定核種の痕跡を探し、その崩壊系列をたどれます。メイン画面はシンプルで、高度なツールはワンクリックで使えます。
 
-<p align="center"><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-Radiacode%20for%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Radiacode for macOS をダウンロード" height="56"></a></p>
+<p align="center"><a href="https://github.com/Vitruves/radiactive-osx/releases/latest/download/Radiactive.dmg"><img src="https://img.shields.io/badge/%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-Radiactive%20for%20macOS-0a84ff?style=for-the-badge&logo=apple&logoColor=white" alt="Radiactive for macOS をダウンロード" height="56"></a></p>
 
-<p align="center"><b><a href="https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg">Radiacode.dmg</a></b> · バージョン 2.1.1 · macOS 14 以降 · Apple シリコン / Intel · 6 MB · <a href="https://github.com/Vitruves/radiacode-osx/releases">すべてのリリース</a></p>
+<p align="center"><b><a href="https://github.com/Vitruves/radiactive-osx/releases/latest/download/Radiactive.dmg">Radiactive.dmg</a></b> · バージョン 2.1.1 · macOS 14 以降 · Apple シリコン / Intel · 6 MB · <a href="https://github.com/Vitruves/radiactive-osx/releases">すべてのリリース</a></p>
 
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white) ![Swift 5.10+](https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white) ![Version 2.1.1](https://img.shields.io/badge/version-2.1.1-2ea44f) ![Radiacode RC-103](https://img.shields.io/badge/device-Radiacode%20RC--103-f5a623) ![USB](https://img.shields.io/badge/connection-USB-8e8e93) ![App: English, Français](https://img.shields.io/badge/app-English%20%C2%B7%20Fran%C3%A7ais-0a84ff)
 
@@ -18,8 +18,8 @@
 
 ## インストール
 
-1. [Radiacode.dmg](https://github.com/Vitruves/radiacode-osx/releases/latest/download/Radiacode.dmg) を**ダウンロード**して開き、Radiacode を「アプリケーション」にドラッグします。
-2. **初回起動。** アプリは署名済みですが Apple の公証を受けていないため、macOS が一度だけ起動をブロックします。アプリを開いて警告を閉じ、「システム設定」›「プライバシーとセキュリティ」で**「このまま開く」**をクリックしてください。ターミナルで `xattr -dr com.apple.quarantine /Applications/Radiacode.app` を実行しても同じです。
+1. [Radiactive.dmg](https://github.com/Vitruves/radiactive-osx/releases/latest/download/Radiactive.dmg) を**ダウンロード**して開き、Radiactive を「アプリケーション」にドラッグします。
+2. **初回起動。** アプリは署名済みですが Apple の公証を受けていないため、macOS が一度だけ起動をブロックします。アプリを開いて警告を閉じ、「システム設定」›「プライバシーとセキュリティ」で**「このまま開く」**をクリックしてください。ターミナルで `xattr -dr com.apple.quarantine /Applications/Radiactive.app` を実行しても同じです。
 3. 続いて本体を接続します。認識されない場合：
    - **データ通信対応**の USB ケーブルを使ってください。充電専用の USB-C ケーブルは多く、その場合は本体が検出されません。
    - 本体とペアリングしたスマートフォンの Bluetooth を切るか、そのアプリを終了してください。読み取り側が二つあると測定値が分け合われ、それぞれ一部しか受け取れません。
@@ -129,10 +129,10 @@
 
 ## 開発
 
-ビルドには Xcode（Swift 5.10 以降）が必要です。`Scripts/build-app.sh` は Apple シリコンと Intel の両方に対応した `Radiacode.app` をビルドし、`Scripts/make-dmg.sh` はそれを `Radiacode.dmg` にまとめ、`./bump_version.sh major|minor|patch|X.Y.Z` はアプリと README のバージョンを更新します。`swift run Radiacode` でアプリを起動し（ソース文字列の言語であるフランス語で表示）、`swift test` でテストを実行します。
+ビルドには Xcode（Swift 5.10 以降）が必要です。`Scripts/build-app.sh` は Apple シリコンと Intel の両方に対応した `Radiactive.app` をビルドし、`Scripts/make-dmg.sh` はそれを `Radiactive.dmg` にまとめ、`./bump_version.sh major|minor|patch|X.Y.Z` はアプリと README のバージョンを更新します。`swift run Radiactive` でアプリを起動し（ソース文字列の言語であるフランス語で表示）、`swift test` でテストを実行します。
 
 - `Sources/RadiacodeKit`：USB 通信、本体プロトコル、解析（インターフェースなし）。
-- `Sources/Radiacode`：SwiftUI アプリ。
+- `Sources/Radiactive`：SwiftUI アプリ。
 - `Tests/RadiacodeKitTests`：ライブラリのテスト。
 - `Resources`：アイコンと翻訳。
 

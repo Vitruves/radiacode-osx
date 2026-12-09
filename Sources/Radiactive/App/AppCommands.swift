@@ -164,7 +164,7 @@ struct AppCommands: Commands {
         }
 
         CommandGroup(replacing: .help) {
-            OpenWindowButton(title: String(localized: "Aide de Radiacode"), id: "help")
+            OpenWindowButton(title: String(localized: "Aide de Radiactive"), id: "help")
                 .keyboardShortcut("?")
             Link("OpenGammaProject", destination: URL(string: "https://github.com/OpenGammaProject/Gamma-Spectrum-Database")!)
             Link("Bibliothèque de spectres de Radiacode", destination: URL(string: "https://radiacode.com/spectrum-isotopes-library")!)
